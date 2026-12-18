@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from .alerts import AlertChecker
 from .engine import Product, Session, default_catalogue
 from .llm import get_phrasing_provider
+from .payments import get_payment_provider
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS products (
@@ -36,8 +37,10 @@ def _now() -> str:
 
 
 class Store:
-    def __init__(self, db_path: str = "maishago.db"):
+    def __init__(self, db_path: str = "maishago.db", payment_provider=None):
         self.db_path = db_path
+        # One provider per store: auto = Paystack if keys set, else mock.
+        self.payment_provider = payment_provider or get_payment_provider()
         self._lock = threading.Lock()
         self._conn = sqlite3.connect(db_path, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
@@ -87,11 +90,13 @@ class Store:
         if row:
             session = Session.from_dict(
                 json.loads(row[0]), self.catalogue(), self.alert_checker(),
-                phrasing=get_phrasing_provider())
+                phrasing=get_phrasing_provider(),
+                payment_provider=self.payment_provider)
         else:
             session = Session(buyer_id=buyer_id, catalogue=self.catalogue(),
                               alert_checker=self.alert_checker(),
-                              phrasing=get_phrasing_provider())
+                              phrasing=get_phrasing_provider(),
+                              payment_provider=self.payment_provider)
         if expected_sender:
             session.expected_sender = expected_sender
         return session
@@ -156,16 +161,19 @@ class Store:
         if not isinstance(data, dict):
             data = payload if isinstance(payload, dict) else {}
         if not buyer_id:
-            buyer_id = self._find_buyer(data.get("account_number"),
-                                        data.get("order_reference"))
+            auth = data.get("authorization") or {}
+            buyer_id = self._find_buyer(
+                data.get("account_number")
+                or auth.get("receiver_bank_account_number"),
+                data.get("order_reference"))
         if not buyer_id:
             return None, None
         session = self.get_session(buyer_id)
         reply = session.handle_payment_webhook(payload)
         amount = data.get("amount")
-        label = (f"[mock payment webhook] \u20a6{amount:,}"
+        label = (f"[payment webhook] \u20a6{amount:,}"
                  if isinstance(amount, (int, float))
-                 else "[mock payment webhook]")
+                 else "[payment webhook]")
         return buyer_id, self._save_payment_reply(session, reply, label)
 
     def simulate_payment(self, buyer_id: str,

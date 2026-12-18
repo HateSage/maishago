@@ -17,6 +17,7 @@ from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
 from .ocr import get_ocr_provider
+from .payments import verify_paystack_signature
 from .store import Store
 from .web import DEMO_CHAT_HTML, MONITOR_HTML, SELLER_LOG_HTML
 
@@ -58,8 +59,9 @@ def _send_whatsapp_text(to: str, text: str) -> bool:
         return False
 
 
-def create_app(db_path: str | None = None) -> FastAPI:
-    store = Store(db_path or os.environ.get("MAISHAGO_DB", "maishago.db"))
+def create_app(db_path: str | None = None, payment_provider=None) -> FastAPI:
+    store = Store(db_path or os.environ.get("MAISHAGO_DB", "maishago.db"),
+                  payment_provider=payment_provider)
     ocr = get_ocr_provider()
     app = FastAPI(title="MaiShago")
     app.state.store = store
@@ -67,7 +69,8 @@ def create_app(db_path: str | None = None) -> FastAPI:
 
     @app.get("/health")
     def health():
-        return {"status": "ok", "ocr": ocr.name}
+        return {"status": "ok", "ocr": ocr.name,
+                "payment_provider": store.payment_provider.name}
 
     @app.get("/", response_class=HTMLResponse)
     def seller_log():
@@ -160,6 +163,47 @@ def create_app(db_path: str | None = None) -> FastAPI:
         reply = store.simulate_payment(
             buyer_id, amount=int(amount) if amount is not None else None)
         return _reply_payload(buyer_id, reply)
+
+    # -- Paystack Dedicated Virtual Account webhook -------------------------
+    @app.post("/webhook/paystack")
+    async def paystack_webhook(request: Request):
+        """Signed Paystack webhook: charge.success -> exact-amount check.
+
+        Signature is verified on the raw body (Paystack-Signature whsec_
+        or legacy x-paystack-signature) before anything is trusted.
+        Wrong amount is FLAGGED (goods not released) but still answered
+        200 so Paystack does not retry a processed event.
+        """
+        raw = await request.body()
+        secret_key = os.environ.get("PAYSTACK_SECRET_KEY", "").strip()
+        webhook_secret = os.environ.get(
+            "PAYSTACK_WEBHOOK_SECRET", "").strip()
+        if secret_key or webhook_secret:
+            if not verify_paystack_signature(
+                    raw, request.headers, secret_key=secret_key,
+                    webhook_secret=webhook_secret):
+                return JSONResponse(
+                    {"status": "FLAGGED",
+                     "reasons": ["invalid Paystack webhook signature"]},
+                    status_code=401)
+        try:
+            body = json.loads(raw.decode() or "{}")
+        except (ValueError, UnicodeDecodeError):
+            return JSONResponse({"status": "FLAGGED",
+                                 "reasons": ["invalid JSON"]},
+                                status_code=400)
+        event = body.get("event")
+        if event != "charge.success":
+            # dedicatedaccount.assign.success/failed etc.: acknowledge;
+            # account details are already stored at creation time.
+            return {"status": "received", "event": event}
+        buyer_id, reply = store.handle_payment_webhook(body)
+        if reply is None:
+            return {"status": "FLAGGED",
+                    "reasons": ["no order matches this virtual account"]}
+        payload = _reply_payload(buyer_id, reply)
+        payload["status"] = reply.payment_result.status if reply.payment_result else None
+        return payload
 
     # -- WhatsApp Cloud API -------------------------------------------------
     @app.get("/webhook/whatsapp")

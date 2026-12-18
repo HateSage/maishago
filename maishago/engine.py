@@ -14,7 +14,8 @@ from enum import Enum
 from .alerts import Alert, AlertChecker, Verdict
 from .language import Templates, detect_language, money
 from .llm import RuleBasedPhrasing
-from .payments import MockVirtualAccountProvider, PaymentResult, VirtualAccount
+from .payments import (MockVirtualAccountProvider, PaymentProviderError,
+                       PaymentResult, VirtualAccount, get_payment_provider)
 
 
 class State(str, Enum):
@@ -166,8 +167,8 @@ class Session:
     seller_account_name: str = "MaiShago Demo Seller"
     seller_account_number: str = "0123456789"   # demo placeholder only
     expected_sender: str | None = None
-    payment_provider: MockVirtualAccountProvider = field(
-        default_factory=MockVirtualAccountProvider)
+    # auto: Paystack when PAYSTACK_SECRET_KEY is set, else mock (offline)
+    payment_provider: object = field(default_factory=get_payment_provider)
 
     state: State = State.GREETING
     product: Product | None = None
@@ -317,7 +318,9 @@ class Session:
         # production a provider issues this; here it is mocked locally.
         self.virtual_account = self.payment_provider.create_virtual_account(
             amount=price, reference=self.reference,
-            account_name=self.seller_account_name)
+            account_name=self.seller_account_name,
+            buyer_name=self.expected_sender,
+            buyer_phone=self.buyer_id if self.buyer_id.replace('+','').isdigit() else None)
         self._set_state(State.AGREED)
         self._set_state(State.AWAITING_PAYMENT)
         return self._say(self.templates.agreed(
@@ -402,6 +405,14 @@ class Session:
         """Offline simulator: fabricate + deliver a provider webhook."""
         if self.virtual_account is None:
             return self.handle_payment_webhook({})
+        if not isinstance(self.payment_provider, MockVirtualAccountProvider):
+            result = PaymentResult(
+                "FLAGGED", ["payment simulation is mock-only; with a real "
+                            "provider the webhook confirms payment"])
+            return self._say(
+                self.templates.payment_flagged(self.language, result.reasons),
+                payment_result=result,
+                verdict=Verdict("FLAGGED", result.reasons, Alert()))
         payload = self.payment_provider.simulate_webhook(
             self.virtual_account,
             amount=self.agreed_price if amount is None else amount,
@@ -431,10 +442,12 @@ class Session:
 
     @classmethod
     def from_dict(cls, data: dict, catalogue: list[Product],
-                  alert_checker: AlertChecker, phrasing=None) -> "Session":
+                  alert_checker: AlertChecker, phrasing=None,
+                  payment_provider=None) -> "Session":
         session = cls(buyer_id=data["buyer_id"], catalogue=catalogue,
                       alert_checker=alert_checker,
-                      phrasing=phrasing or RuleBasedPhrasing())
+                      phrasing=phrasing or RuleBasedPhrasing(),
+                      payment_provider=payment_provider or get_payment_provider())
         session.state = State(data["state"])
         session.product = next(
             (p for p in catalogue if p.name == data.get("product_name")), None)

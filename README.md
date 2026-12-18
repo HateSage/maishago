@@ -14,11 +14,13 @@ existing storefront/bookkeeping tools don't:
    (language, asking/floor/current/agreed), virtual-account payment
    status, sales today, flagged-payment count and an events feed,
    auto-refreshing every 3s. Seeded demo buyers on first open.
-4. **Virtual account per deal (mock provider)** — on agreement MaiShago
-   issues a one-time virtual account for the exact agreed amount; a
-   simulated provider webhook confirms payment (wrong amount → flagged,
-   exact amount → verified, seller told to release goods). No screenshot
-   needed. Mock only: no real bank, API or credentials.
+4. **Virtual account per deal** — on agreement MaiShago issues a
+   dedicated virtual account for the exact agreed amount; the provider
+   webhook confirms payment (wrong amount → flagged, exact amount →
+   verified, seller told to release goods). No screenshot needed.
+   Paystack Dedicated Virtual Accounts in production (env-key gated,
+   signed webhooks); offline mock provider by default, so the demo
+   needs no keys.
 
 
 ## Quick start (local, no WhatsApp needed)
@@ -103,8 +105,8 @@ Buyer message (WhatsApp / Twilio / web simulator / CLI)
 | `maishago/llm.py` | Optional LLM rephrasing (env key); numbers validated, template fallback. Prices never touch the LLM |
 | `maishago/ocr.py` | Pluggable OCR: pytesseract+tesseract if present, else honest stub asking buyer to paste alert text |
 | `maishago/store.py` | SQLite: products (seeded), conversations, messages, orders, seen alert references |
-| `maishago/app.py` | FastAPI: WhatsApp Cloud API webhook, Twilio webhook, `/api/chat`, `/api/alert-image`, `/webhook/mock-payment` + `/api/simulate-payment`, seller log, demo simulator |
-| `maishago/payments.py` | Mock virtual-account provider: unique one-time account per deal + exact amount, simulated provider webhook, validation (exact amount, order reference, duplicate settlement). No real bank/API/credentials |
+| `maishago/app.py` | FastAPI: WhatsApp Cloud API webhook, Twilio webhook, `/api/chat`, `/api/alert-image`, `/webhook/paystack` (signed) + `/webhook/mock-payment` + `/api/simulate-payment`, seller log, demo simulator, `/monitor` |
+| `maishago/payments.py` | Virtual-account providers behind one interface: Paystack DVA (customer + dedicated account per order, signed `charge.success` webhook, kobo exact-amount validation) and offline mock fallback. Duplicate settlement blocked, wrong amount never settles |
 | `maishago/cli.py` | `demo` / `demo-va` / `chat` (`/pay [amount]` simulates webhook) / `serve` commands |
 | `samples/` | Sample real/fake alert texts + generated demo alert images |
 | `scripts/make_sample_alert.py` | Regenerate the sample alert images (PIL) |
@@ -122,10 +124,49 @@ Copy `.env.example` and set values in your environment / host settings.
 | `WHATSAPP_PHONE_NUMBER_ID` | Meta phone number ID (live sending only) |
 | `MAISHAGO_LLM_API_KEY` | Optional; enables LLM rephrasing (OpenAI-compatible) |
 | `MAISHAGO_LLM_MODEL` / `MAISHAGO_LLM_BASE_URL` | Optional LLM model/endpoint |
+| `MAISHAGO_PAYMENT_PROVIDER` | `auto` (default: Paystack if key set, else mock) / `mock` / `paystack` |
+| `PAYSTACK_SECRET_KEY` | Paystack secret key (test or live); enables real DVAs |
+| `PAYSTACK_WEBHOOK_SECRET` | `whsec_...` signing secret for `Paystack-Signature` (legacy `x-paystack-signature` uses the secret key) |
+| `PAYSTACK_PREFERRED_BANK` | DVA bank slug (test mode: `test-bank`; verify live slug via Paystack Fetch Providers) |
+| `PAYSTACK_SUBACCOUNT` | Optional subaccount code to settle/split into |
+| `PAYSTACK_CUSTOMER_EMAIL_DOMAIN` | Optional; order-scoped buyer emails `<reference>@domain` |
 
 Deployment configs are included but **nothing is deployed**: `Dockerfile`
 and `render.yaml` (Render/Railway-style). Note the SQLite file needs a
 persistent disk in production, or swap `store.py` for Postgres.
+
+## Paystack virtual accounts (go-live checklist)
+
+With no keys set, MaiShago uses the mock provider and everything runs
+offline. To take real transfers:
+
+1. Register the business on Paystack and complete their **go-live
+   process** — Dedicated Virtual Accounts are only available to
+   registered Nigerian/Ghanaian businesses that have gone live.
+2. Put `PAYSTACK_SECRET_KEY` (and `PAYSTACK_WEBHOOK_SECRET`, generated
+   under Developers → API configuration) in secure storage / host env.
+   Never commit them, never paste them in chat.
+3. Deploy the backend publicly and set the Paystack webhook URL to
+   `https://<your-host>/webhook/paystack`. Signatures are verified on
+   the raw body before anything is trusted; unsigned/forged events get
+   `401`.
+4. Test first with test keys (`preferred_bank` defaults to `test-bank`)
+   and Paystack's demo bank, then switch to live keys and confirm the
+   live `preferred_bank` slug via their Fetch Providers endpoint.
+5. Know the shape of the product: a Paystack DVA is a **permanent
+   account per customer**, capped at 1,000 accounts by default
+   (increasable on review). MaiShago creates one customer per order so
+   every deal gets its own account number tied to the exact amount —
+   that consumes the cap per deal, and using a buyer's name/email/phone
+   for DVA creation needs their express consent. Some business
+   categories also require customer identity validation (BVN/bank
+   account) before assignment.
+
+On `charge.success`, MaiShago checks the receiver account and that
+`data.amount` (kobo) equals the agreed price exactly: exact → seller
+notified "Release goods"; wrong amount → flagged, goods stay put, and
+the buyer can still pay the exact amount. Duplicate webhooks are
+idempotent; a second different payment to a settled account flags.
 
 ## WhatsApp setup (what Abdullahi must do)
 
@@ -159,10 +200,9 @@ Until then everything runs locally: CLI demo, web simulator, seller log.
   A determined scammer can fabricate a matching text. The production
   upgrade is bank-verified confirmation: a virtual account per order
   (Paystack/Flutterwave webhook) so confirmation comes from the bank,
-  not a screenshot. That flow is now built against a **mock provider**
-  (`payments.py`, `demo-va`) — swapping in a real provider means issuing
-  the account via their API and verifying webhook signatures; the
-  validation logic stays the same.
+  not a screenshot. That flow is built (`payments.py`, `demo-va`) with a
+  Paystack DVA provider behind the same interface as the mock; it has
+  not been run against live Paystack keys yet.
 - **OCR** needs the tesseract binary + pytesseract (see `Dockerfile`
   comment); without them the buyer is asked to paste the alert text.
   WhatsApp image-media download also needs `WHATSAPP_TOKEN` configured.
@@ -170,10 +210,11 @@ Until then everything runs locally: CLI demo, web simulator, seller log.
   a native-speaker review; language detection is marker-based, not a model.
 - **One seller, seeded catalogue** (sneakers ₦45,000/₦38,000 floor, ankara,
   earbuds, phone case). Multi-seller onboarding is future work.
-- Demo bank details in messages are placeholders: the virtual account is
-  issued by the mock provider (`MockPay Virtual Bank (demo)`, random
-  10-digit number per deal).
-- No real payments are taken by this code, and nothing is deployed.
+- Without Paystack keys, demo bank details are placeholders from the
+  mock provider (`MockPay Virtual Bank (demo)`, random 10-digit number
+  per deal). With keys, real DVAs are issued per order (see the
+  go-live checklist and the per-customer/cap caveats there).
+- Nothing is deployed, and no live payment has been taken yet.
 
 ## Tests
 
