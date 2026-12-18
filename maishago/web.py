@@ -1,0 +1,226 @@
+"""Inline HTML pages: seller log + WhatsApp-style chat simulator.
+
+Kept dependency-free (no template engine) so the demo runs offline.
+"""
+
+SELLER_LOG_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaiShago — Seller Log</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:2rem auto;max-width:900px;padding:0 1rem;background:#f6f7f4;color:#1c2b21}
+ h1{color:#075e54} .card{background:#fff;border-radius:12px;padding:1rem 1.2rem;margin:1rem 0;box-shadow:0 1px 4px #0002}
+ .badge{display:inline-block;background:#dcf8c6;border-radius:8px;padding:.1rem .5rem;font-size:.85em}
+ .flag{background:#fde2e2}.ok{background:#dcf8c6}
+ .msg{margin:.35rem 0}.buyer{text-align:right}.bubble{display:inline-block;padding:.45rem .7rem;border-radius:10px;max-width:80%;white-space:pre-wrap;text-align:left}
+ .buyer .bubble{background:#dcf8c6}.maishago .bubble{background:#eef1ee}
+ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:.4rem;text-align:left}
+</style></head><body>
+<h1>🛍️ MaiShago — Seller Log</h1>
+<p>Conversations, agreed prices and payment verdicts. <a href="/monitor">Seller monitor →</a> · <a href="/demo">Open chat simulator →</a></p>
+<div id="orders"></div><div id="convs">Loading…</div>
+<script>
+const fmt=n=>n==null?"—":"₦"+Number(n).toLocaleString();
+async function load(){
+ const d=await (await fetch("/api/conversations")).json();
+ document.getElementById("orders").innerHTML = d.orders.length ?
+  `<div class="card"><h2>Payment checks</h2><table><tr><th>Buyer</th><th>Product</th><th>Agreed</th><th>Verdict</th><th>Alert ref</th></tr>`+
+  d.orders.map(o=>`<tr><td>${o.buyer_id}</td><td>${o.product}</td><td>${fmt(o.agreed_price)}</td>
+   <td><span class="badge ${o.verdict==="VERIFIED"?"ok":"flag"}">${o.verdict}</span></td><td>${o.alert_reference||"—"}</td></tr>`).join("")+
+  `</table></div>` : "";
+ document.getElementById("convs").innerHTML = d.conversations.length ?
+  d.conversations.map(c=>`<div class="card"><h2>${c.buyer_id}
+   <span class="badge">${c.state}</span></h2>
+   <p>Product: <b>${c.product||"—"}</b> · Current price: ${fmt(c.current_offer)}
+   · Agreed: <b>${fmt(c.agreed_price)}</b> · Ref: ${c.reference||"—"} · Language: ${c.language||"—"}</p>
+   ${c.seller_notifications.map(n=>`<p class="badge ok">${n}</p>`).join("")}
+   ${c.history.map(m=>`<div class="msg ${m.role}"><span class="bubble">${m.text}</span></div>`).join("")}
+   </div>`).join("")
+  : "<div class='card'>No conversations yet. Try the <a href='/demo'>chat simulator</a>.</div>";
+}
+load(); setInterval(load, 5000);
+</script></body></html>"""
+
+DEMO_CHAT_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaiShago — Demo Chat</title>
+<style>
+ body{font-family:system-ui,sans-serif;margin:0;background:#e5ddd5;display:flex;justify-content:center}
+ #phone{width:min(430px,100vw);height:100dvh;display:flex;flex-direction:column;background:#ece5dd}
+ header{background:#075e54;color:#fff;padding:.8rem 1rem}
+ header b{font-size:1.1rem} header small{display:block;opacity:.85}
+ #chat{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.5rem}
+ .bubble{max-width:82%;padding:.55rem .75rem;border-radius:10px;white-space:pre-wrap;box-shadow:0 1px 2px #0002}
+ .buyer{align-self:flex-end;background:#dcf8c6}.maishago{align-self:flex-start;background:#fff}
+ .note{align-self:center;background:#fdf3c6;font-size:.85em;text-align:center}
+ #bar{display:flex;gap:.5rem;padding:.6rem;background:#f0f0f0}
+ #msg{flex:1;border:none;border-radius:20px;padding:.7rem 1rem;font-size:1rem}
+ button{background:#075e54;color:#fff;border:none;border-radius:50%;width:46px;height:46px;font-size:1.1rem;cursor:pointer}
+ #quick{padding:.4rem .6rem;background:#f0f0f0;display:flex;gap:.4rem;flex-wrap:wrap}
+ #quick button{width:auto;height:auto;border-radius:16px;padding:.35rem .7rem;font-size:.85rem;background:#128c7e}
+</style></head><body>
+<div id="phone">
+ <header><b>🛍️ MaiShago</b><small>online — dey shop, even when oga dey sleep · <a href="/monitor" style="color:#c8f7d4">seller monitor</a></small></header>
+ <div id="chat"></div>
+ <div id="quick">
+  <button onclick="quick(this)">How much be the sneakers?</button>
+  <button onclick="quick(this)">I get 30k abeg</button>
+  <button onclick="quick(this)">35k na my last</button>
+  <button onclick="quick(this)">Make we do 38k</button>
+  <button onclick="quick(this)">Oya 39,500, I go pay now</button>
+  <button onclick="payVA(9500)">Pay ₦9,500 to virtual account</button>
+  <button onclick="payVA()">Pay exact amount to virtual account</button>
+  <button onclick="sendFake()">Send fake alert</button>
+  <button onclick="sendReal()">Send correct alert</button>
+  <button onclick="resetChat()">↺ Reset</button>
+ </div>
+ <div id="bar"><input id="msg" placeholder="Type a message…" autocomplete="off">
+ <button onclick="send()">➤</button></div>
+</div>
+<script>
+let buyerId = "demo-" + Math.random().toString(36).slice(2,9);
+const chat = document.getElementById("chat"), input = document.getElementById("msg");
+function add(text, cls){const d=document.createElement("div");d.className="bubble "+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
+function stamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");
+ return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;}
+async function post(message){
+ add(message,"buyer");
+ const r = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({buyer_id:buyerId,message,expected_sender:"Chinedu Okafor"})});
+ const d = await r.json();
+ add(d.reply,"maishago");
+ if(d.seller_notification) add("📩 Seller notification: "+d.seller_notification,"note");
+}
+function send(){const v=input.value.trim();if(!v)return;input.value="";post(v);}
+function quick(b){post(b.textContent);}
+async function payVA(amount){
+ add(amount ? `Transferring ₦${amount.toLocaleString()} to the virtual account…`
+            : "Transferring the exact amount to the virtual account…","buyer");
+ const r = await fetch("/api/simulate-payment",{method:"POST",
+  headers:{"Content-Type":"application/json"},
+  body:JSON.stringify({buyer_id:buyerId,amount:amount||null})});
+ const d = await r.json();
+ add(d.reply,"maishago");
+ if(d.seller_notification) add("📩 Seller notification: "+d.seller_notification,"note");
+}
+function sendFake(){post(`Credit Alert: ₦9,500.00 received from EMEKA FRAUD via GTBank on ${stamp()}. Ref: FTFAKE${Date.now()}`);}
+function sendReal(){post(`Credit Alert: ₦39,500.00 received from CHINEDU OKAFOR via GTBank on ${stamp()}. Ref: FT${Date.now()}`);}
+function resetChat(){buyerId="demo-"+Math.random().toString(36).slice(2,9);chat.innerHTML="";greet();}
+function greet(){add("Welcome! Na MaiShago be this. Ask me price — try the buttons below, or type your own haggle.","maishago");}
+input.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
+greet();
+</script></body></html>"""
+
+
+MONITOR_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaiShago — Seller Monitor</title>
+<style>
+ *{box-sizing:border-box} body{font-family:system-ui,-apple-system,sans-serif;margin:0;background:#0b1f17;color:#eafff2}
+ header{position:sticky;top:0;z-index:5;background:linear-gradient(90deg,#075e54,#0b3d2e);padding:1rem 1.4rem;display:flex;flex-wrap:wrap;gap:.8rem;align-items:center;justify-content:space-between;box-shadow:0 4px 24px #0008}
+ h1{margin:0;font-size:1.5rem} .sub{opacity:.85;font-size:.9rem}
+ .live{display:inline-flex;align-items:center;gap:.45rem;background:#0005;border:1px solid #25d36666;padding:.4rem .8rem;border-radius:999px;font-weight:700}
+ .dot{width:10px;height:10px;border-radius:50%;background:#25d366;animation:pulse 1.4s infinite}
+ @keyframes pulse{0%{box-shadow:0 0 0 0 #25d36688}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
+ a{color:#8ff5bd} button{background:#25d366;color:#06351f;border:0;border-radius:999px;padding:.5rem 1rem;font-weight:800;cursor:pointer}
+ main{max-width:1280px;margin:0 auto;padding:1.2rem}
+ .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:1rem;margin-bottom:1.2rem}
+ .kpi{background:linear-gradient(160deg,#123c2a,#0e2c1f);border:1px solid #25d36633;border-radius:18px;padding:1.1rem;box-shadow:0 8px 28px #0006}
+ .kpi .label{font-size:.8rem;text-transform:uppercase;letter-spacing:.08em;opacity:.75}
+ .kpi .value{font-size:2rem;font-weight:900;margin:.25rem 0} .kpi .note{opacity:.8;font-size:.88rem}
+ .kpi.gold .value{color:#ffd54d}.kpi.red .value{color:#ff8a80}.kpi.green .value{color:#69f0ae}
+ .grid{display:grid;grid-template-columns:1.65fr 1fr;gap:1.2rem}@media(max-width:900px){.grid{grid-template-columns:1fr}}
+ section{background:#102a1e;border:1px solid #ffffff1c;border-radius:18px;padding:1.1rem;margin-bottom:1.2rem}
+ h2{margin:.1rem 0 1rem;font-size:1.15rem}
+ .card{background:#f7fff9;color:#173324;border-radius:14px;padding:1rem;margin:.8rem 0;box-shadow:0 4px 16px #0005}
+ .row{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+ .badge{display:inline-block;border-radius:999px;padding:.18rem .6rem;font-size:.78rem;font-weight:800;background:#dcf8c6;color:#075e54}
+ .badge.lang{background:#e3f2fd;color:#0d47a1}.badge.flagged{background:#fde2e2;color:#b71c1c}
+ .badge.verified{background:#c8f7d4;color:#14532d}.badge.va_issued{background:#fff3cd;color:#7a5200}
+ .badge.negotiating{background:#ede7f6;color:#4527a0}
+ .prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(105px,1fr));gap:.6rem;margin:.8rem 0}
+ .price{background:#eef6f0;border-radius:10px;padding:.55rem}.price small{display:block;opacity:.65;text-transform:uppercase;font-size:.68rem;letter-spacing:.05em}
+ .price b{font-size:1.05rem}.floor b{color:#b71c1c}.agreed b{color:#087f3f}
+ .bar{height:10px;background:#dce8df;border-radius:99px;overflow:hidden}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffb300,#25d366);border-radius:99px;transition:width .6s}
+ .barlabels{display:flex;justify-content:space-between;font-size:.75rem;opacity:.7;margin-top:.25rem}
+ .va{font-family:ui-monospace,monospace;background:#102a1e;color:#8ff5bd;border-radius:10px;padding:.6rem .8rem;margin-top:.6rem;word-break:break-all}
+ .event{display:flex;gap:.7rem;padding:.65rem .2rem;border-bottom:1px solid #ffffff1a;font-size:.92rem}
+ .event time{opacity:.6;white-space:nowrap;font-size:.8rem;padding-top:.15rem}
+ .event.alert{color:#ffb3ab}.event.ok{color:#a7f3c5}
+ .empty{opacity:.75;padding:1rem}.release{background:#14532d;border:1px solid #25d366;border-radius:12px;padding:.8rem 1rem;margin:.6rem 0;font-weight:700}
+ footer{opacity:.65;text-align:center;padding:1rem;font-size:.85rem}
+</style></head><body>
+<header>
+ <div><h1>🛍️ MaiShago — Seller Monitor</h1>
+ <div class="sub">Live haggles · floor protected in code · fake alerts blocked · <a href="/demo">chat simulator</a> · <a href="/">seller log</a></div></div>
+ <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
+  <span class="live"><span class="dot"></span> LIVE · refresh <span id="count">3</span>s</span>
+  <button onclick="seed()">Load demo data</button>
+ </div>
+</header>
+<main>
+ <div class="kpis" id="kpis"><div class="kpi"><div class="label">Loading</div><div class="value">…</div></div></div>
+ <div id="release"></div>
+ <div class="grid">
+  <div>
+   <section><h2>🤝 Active &amp; recent haggles</h2><div id="haggles" class="empty">Loading…</div></section>
+   <section><h2>🏦 Payments — virtual accounts &amp; verdicts</h2><div id="payments" class="empty">Loading…</div></section>
+  </div>
+  <section><h2>📡 Recent events &amp; alerts</h2><div id="events" class="empty">Loading…</div></section>
+ </div>
+</main>
+<footer>Offline demo surface — mock virtual-account provider, no real bank or external API. Updated <span id="updated">—</span></footer>
+<script>
+const fmt=n=>n==null?"—":"₦"+Number(n).toLocaleString();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const langName={pidgin:"Pidgin",hausa:"Hausa",yoruba:"Yoruba",igbo:"Igbo",english:"English"};
+const buyerName=id=>esc(id.replace(/^demo-monitor-/,"").replace(/^demo-/,"demo · "));
+function haggleCard(h){
+ const pct=(h.asking_price&&h.current_offer)?Math.max(4,Math.min(100,100*(h.asking_price-h.current_offer)/Math.max(1,h.asking_price-h.floor_price))):4;
+ return `<article class="card"><div class="row"><b>👤 ${buyerName(h.buyer_id)}</b>
+  <span><span class="badge lang">${esc(langName[h.language]||h.language)}</span>
+  <span class="badge ${esc(h.payment_status)}">${esc(h.payment_label)}</span></span></div>
+  <div style="margin-top:.35rem">🛒 <b>${esc(h.product||"—")}</b> · state: ${esc(h.state)} · rounds: ${h.rounds}${h.reference?" · ref "+esc(h.reference):""}</div>
+  <div class="prices">
+   <div class="price"><small>Asking</small><b>${fmt(h.asking_price)}</b></div>
+   <div class="price"><small>Buyer last offer</small><b>${fmt(h.last_buyer_offer)}</b></div>
+   <div class="price"><small>MaiShago current</small><b>${fmt(h.current_offer)}</b></div>
+   <div class="price floor"><small>🔒 Seller floor</small><b>${fmt(h.floor_price)}</b></div>
+   <div class="price agreed"><small>Agreed</small><b>${fmt(h.agreed_price)}</b></div>
+  </div>
+  <div class="bar"><i style="width:${pct}%"></i></div>
+  <div class="barlabels"><span>asking ${fmt(h.asking_price)}</span><span>concession progress</span><span>floor ${fmt(h.floor_price)} — never breached</span></div>
+ </article>`;}
+function paymentCard(h){
+ const va=h.virtual_account;
+ return `<article class="card"><div class="row"><b>${buyerName(h.buyer_id)} — ${esc(h.product||"")}</b>
+ <span class="badge ${esc(h.payment_status)}">${esc(h.payment_label)}</span></div>
+ <div style="margin-top:.4rem">Agreed <b>${fmt(h.agreed_price)}</b> · ref ${esc(h.reference||"—")} · verdict ${esc(h.latest_verdict||"pending")}</div>
+ ${va?`<div class="va">🏦 ${esc(va.bank_name)}<br>Account: <b>${esc(va.account_number)}</b> · exact amount ${fmt(va.amount)} · status ${esc(va.status)} · attempts ${va.attempts}</div>`:""}
+ ${h.seller_notifications.map(n=>`<div class="release" style="color:#eafff2">${esc(n)}</div>`).join("")}
+ </article>`;}
+async function load(){
+ try{
+  const d=await (await fetch("/api/monitor")).json(), s=d.summary;
+  document.getElementById("updated").textContent=new Date(d.generated_at).toLocaleTimeString();
+  document.getElementById("kpis").innerHTML=`
+   <div class="kpi gold"><div class="label">💰 Sales today</div><div class="value">${fmt(s.sales_today_total)}</div><div class="note">${s.sales_today_count} verified order(s)</div></div>
+   <div class="kpi green"><div class="label">🤝 Active haggles</div><div class="value">${s.active_haggles}</div><div class="note">${s.conversations} conversation(s) total</div></div>
+   <div class="kpi"><div class="label">🏦 Awaiting payment</div><div class="value">${s.awaiting_payment}</div><div class="note">virtual account issued, exact amount only</div></div>
+   <div class="kpi red"><div class="label">🛡️ Fake / wrong payments blocked</div><div class="value">${s.flagged_blocked}</div><div class="note">goods NOT released</div></div>
+   <div class="kpi green"><div class="label">✅ Verified &amp; released</div><div class="value">${s.verified_total}</div><div class="note">provider-confirmed, not screenshot</div></div>`;
+  const releases=d.haggles.filter(h=>h.payment_status==="verified");
+  document.getElementById("release").innerHTML=releases.length?
+   `<div class="release">✅ RELEASE GOODS: ${releases.map(h=>esc(h.product)+" "+fmt(h.agreed_price)+" ("+buyerName(h.buyer_id)+")").join(" · ")}</div>`:"";
+  document.getElementById("haggles").innerHTML=d.haggles.length?d.haggles.map(haggleCard).join(""):'<div class="empty">No haggles yet — click “Load demo data” or use the chat simulator.</div>';
+  document.getElementById("payments").innerHTML=d.payments.length?d.payments.map(paymentCard).join(""):'<div class="empty">No payments yet.</div>';
+  document.getElementById("events").innerHTML=d.events.length?d.events.map(e=>
+   `<div class="event ${esc(e.level)}"><time>${new Date(e.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time><div><b>${buyerName(e.buyer_id)}</b> ${esc(e.text)}</div></div>`).join(""):'<div class="empty">No events yet.</div>';
+ }catch(err){document.getElementById("haggles").textContent="Monitor API unavailable: "+err;}
+}
+async function seed(){await fetch("/api/monitor/seed",{method:"POST"});load();}
+let n=3; load();
+setInterval(()=>{n--;if(n<=0){n=3;load();}document.getElementById("count").textContent=n;},1000);
+</script></body></html>"""

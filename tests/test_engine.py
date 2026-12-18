@@ -1,0 +1,128 @@
+import random
+import unittest
+
+from maishago.engine import Session, State, parse_offer
+from maishago.language import detect_language
+
+
+class ParseOfferTests(unittest.TestCase):
+    def test_formats(self):
+        cases = {
+            "I get 30k abeg": 30000,
+            "30.5k": 30500,
+            "\u20a630,000": 30000,
+            "NGN30000": 30000,
+            "30000": 30000,
+            "thirty thousand naira": 30000,
+            "forty five thousand": 45000,
+            "I fit pay thirty-five thousand": 35000,
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(parse_offer(text), expected)
+
+    def test_bare_number_needs_context(self):
+        self.assertIsNone(parse_offer("size 42"))
+        self.assertEqual(parse_offer("35", context_price=45000), 35000)
+
+    def test_no_offer(self):
+        self.assertIsNone(parse_offer("how much be the sneakers?"))
+
+
+class LanguageTests(unittest.TestCase):
+    def test_detection(self):
+        self.assertEqual(detect_language("How much be the sneakers, abeg?"), "pidgin")
+        self.assertEqual(detect_language("Sannu, nawa ne sneakers din?"), "hausa")
+        self.assertEqual(detect_language("Nnoo, kedu onu ahia sneakers?"), "igbo")
+        self.assertEqual(detect_language("Bawo, elo ni sneakers naa?"), "yoruba")
+        self.assertEqual(detect_language("How much are the sneakers?"), "english")
+
+
+class NegotiationTests(unittest.TestCase):
+    def session(self):
+        return Session(expected_sender="Chinedu Okafor")
+
+    def test_quote_and_counter_sequence(self):
+        s = self.session()
+        r = s.handle("How much be the sneakers?")
+        self.assertEqual((r.state, r.price), (State.QUOTE, 45000))
+        prices = []
+        for offer in ("I get 30k abeg", "35k na my last", "Make we do 38k"):
+            prices.append(s.handle(offer).price)
+        self.assertEqual(prices, [42000, 41000, 40500])
+
+    def test_concessions_shrink(self):
+        s = self.session()
+        s.handle("How much be the sneakers?")
+        prices = [45000]
+        for offer in ("30k", "35k", "38k", "39k"):
+            r = s.handle(offer)
+            if r.price and r.price != prices[-1]:
+                prices.append(r.price)
+        drops = [a - b for a, b in zip(prices, prices[1:])]
+        self.assertEqual(drops, sorted(drops, reverse=True))
+        self.assertTrue(all(d > 0 for d in drops))
+
+    def test_floor_never_breached_random_haggling(self):
+        rng = random.Random(20261213)
+        for _ in range(300):
+            s = self.session()
+            s.handle("How much be the sneakers?")
+            for _ in range(12):
+                offer = rng.randrange(5000, 60000, 500)
+                r = s.handle(f"I get {offer // 1000}k abeg")
+                if r.price is not None:
+                    self.assertGreaterEqual(r.price, 38000)
+                if s.agreed_price is not None:
+                    self.assertGreaterEqual(s.agreed_price, 38000)
+                    break
+
+    def test_agreement_flow_and_payment(self):
+        s = self.session()
+        s.handle("How much be the sneakers?")
+        s.handle("I get 30k abeg")
+        r = s.handle("Oya 39,500, I go pay now")
+        # 39,500 is within 1,000 of the 42,000 counter? No: gap is 2,500,
+        # so seller counters instead. Then buyer accepts the counter.
+        if s.agreed_price is None:
+            r = s.handle("Deal, send account")
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertGreaterEqual(s.agreed_price, 38000)
+        self.assertIn("agreed", s.state_history)
+        self.assertTrue(s.reference.startswith("MS-"))
+
+    def test_buyer_meets_price(self):
+        s = self.session()
+        s.handle("How much are the sneakers?")
+        s.handle("I will pay 45000")
+        self.assertEqual(s.agreed_price, 45000)
+
+    def test_max_rounds_final_offer(self):
+        s = self.session()
+        s.handle("How much be the sneakers?")
+        reply = None
+        for _ in range(s.max_rounds):
+            reply = s.handle("I get 20k abeg")
+        self.assertTrue(s.final_offer_made)
+        self.assertIn("last price", reply.text)
+        self.assertGreaterEqual(reply.price, 38000)
+        # Below-floor offers still never close after the final offer.
+        s.handle("I get 25k abeg")
+        self.assertIsNone(s.agreed_price)
+
+    def test_walk_away_leaves_door_open(self):
+        s = self.session()
+        s.handle("How much be the sneakers?")
+        r = s.handle("Too expensive, forget it, bye")
+        self.assertEqual(r.state, State.WALKED_AWAY)
+        r = s.handle("How much be the earbuds?")
+        self.assertEqual((r.state, r.price), (State.QUOTE, 25000))
+
+    def test_greeting_lists_catalogue(self):
+        s = self.session()
+        r = s.handle("Hello")
+        self.assertIn("sneakers", r.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

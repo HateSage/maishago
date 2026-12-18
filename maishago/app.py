@@ -1,0 +1,237 @@
+"""FastAPI backend: WhatsApp Cloud API + Twilio webhooks, seller log, demo.
+
+No live connection is made by default.  Outbound WhatsApp sending only
+happens if WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID are configured (via
+secure storage / environment, never in chat); otherwise replies are
+returned in the webhook response and logged, which is what local testing
+and the demo need.
+"""
+from __future__ import annotations
+
+import json
+import os
+import urllib.request
+from xml.sax.saxutils import escape
+
+from fastapi import FastAPI, File, Form, Request, UploadFile
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
+
+from .ocr import get_ocr_provider
+from .store import Store
+from .web import DEMO_CHAT_HTML, MONITOR_HTML, SELLER_LOG_HTML
+
+
+def _reply_payload(buyer_id: str, reply) -> dict:
+    return {
+        "buyer_id": buyer_id,
+        "reply": reply.text,
+        "state": reply.state.value,
+        "price": reply.price,
+        "agreed_price": reply.agreed_price,
+        "verdict": reply.verdict.status if reply.verdict else None,
+        "verdict_reasons": reply.verdict.reasons if reply.verdict else [],
+        "seller_notification": reply.seller_notification,
+        "virtual_account": reply.virtual_account,
+        "payment_status": (reply.payment_result.status
+                           if reply.payment_result else None),
+    }
+
+
+def _send_whatsapp_text(to: str, text: str) -> bool:
+    """Send via WhatsApp Cloud API if configured; else no-op (local mode)."""
+    token = os.environ.get("WHATSAPP_TOKEN", "").strip()
+    phone_id = os.environ.get("WHATSAPP_PHONE_NUMBER_ID", "").strip()
+    if not token or not phone_id:
+        return False
+    payload = json.dumps({
+        "messaging_product": "whatsapp", "to": to,
+        "type": "text", "text": {"body": text}}).encode()
+    req = urllib.request.Request(
+        f"https://graph.facebook.com/v21.0/{phone_id}/messages",
+        data=payload,
+        headers={"Content-Type": "application/json",
+                 "Authorization": f"Bearer {token}"})
+    try:
+        with urllib.request.urlopen(req, timeout=10):
+            return True
+    except Exception:
+        return False
+
+
+def create_app(db_path: str | None = None) -> FastAPI:
+    store = Store(db_path or os.environ.get("MAISHAGO_DB", "maishago.db"))
+    ocr = get_ocr_provider()
+    app = FastAPI(title="MaiShago")
+    app.state.store = store
+    app.state.ocr = ocr
+
+    @app.get("/health")
+    def health():
+        return {"status": "ok", "ocr": ocr.name}
+
+    @app.get("/", response_class=HTMLResponse)
+    def seller_log():
+        return SELLER_LOG_HTML
+
+    @app.get("/demo", response_class=HTMLResponse)
+    def demo_chat():
+        return DEMO_CHAT_HTML
+
+    @app.get("/monitor", response_class=HTMLResponse)
+    def monitor():
+        return MONITOR_HTML
+
+    @app.get("/api/monitor")
+    def monitor_data():
+        # First open on an empty DB seeds labelled demo buyers so the
+        # dashboard is alive for judges; MAISHAGO_SEED_DEMO=0 disables.
+        data = store.dashboard()
+        if (data["summary"]["conversations"] == 0
+                and os.environ.get("MAISHAGO_SEED_DEMO", "1") != "0"):
+            store.seed_demo()
+            data = store.dashboard()
+        return data
+
+    @app.post("/api/monitor/seed")
+    def monitor_seed():
+        return store.seed_demo()
+
+    @app.get("/api/products")
+    def products():
+        return [{"name": p.name, "asking_price": p.asking_price,
+                 "stock": p.stock} for p in store.catalogue()]
+
+    @app.get("/api/conversations")
+    def conversations():
+        return store.conversations()
+
+    @app.post("/api/chat")
+    async def chat(request: Request):
+        body = await request.json()
+        buyer_id = str(body.get("buyer_id") or "web-demo")
+        message = str(body.get("message") or "")
+        reply = store.handle_message(
+            buyer_id, message,
+            expected_sender=body.get("expected_sender") or None)
+        return _reply_payload(buyer_id, reply)
+
+    @app.post("/api/alert-image")
+    async def alert_image(buyer_id: str = Form("web-demo"),
+                          file: UploadFile = File(...)):
+        """Alert screenshot upload -> OCR -> same matcher as pasted text."""
+        data = await file.read()
+        result = ocr.extract_text(data)
+        if not result.text:
+            session = store.get_session(buyer_id)
+            text = session.templates.ask_alert_text(session.language)
+            return {"buyer_id": buyer_id, "reply": text, "ocr_available": result.available,
+                    "ocr_error": result.error, "verdict": None}
+        reply = store.handle_message(buyer_id, result.text)
+        payload = _reply_payload(buyer_id, reply)
+        payload["ocr_text"] = result.text
+        return payload
+
+    # -- Mock virtual-account provider ---------------------------------------
+    @app.post("/webhook/mock-payment")
+    async def mock_payment_webhook(request: Request):
+        """Simulated provider webhook (no real bank/API/credentials).
+
+        Payload: {"event": "charge.success", "data": {"account_number": ...,
+        "amount": 39500, "sender": ..., "order_reference": "MS-...",
+        "transaction_reference": "..."}}.  Routed by account number /
+        order reference, like a real provider callback.
+        """
+        body = await request.json()
+        buyer_id, reply = store.handle_payment_webhook(
+            body, buyer_id=body.get("buyer_id") or None)
+        if reply is None:
+            return JSONResponse(
+                {"status": "FLAGGED",
+                 "reasons": ["no order matches this virtual account"]},
+                status_code=404)
+        return _reply_payload(buyer_id, reply)
+
+    @app.post("/api/simulate-payment")
+    async def simulate_payment(request: Request):
+        """Demo simulator button: buyer 'transfers' to the virtual account."""
+        body = await request.json()
+        buyer_id = str(body.get("buyer_id") or "web-demo")
+        amount = body.get("amount")
+        reply = store.simulate_payment(
+            buyer_id, amount=int(amount) if amount is not None else None)
+        return _reply_payload(buyer_id, reply)
+
+    # -- WhatsApp Cloud API -------------------------------------------------
+    @app.get("/webhook/whatsapp")
+    def whatsapp_verify(request: Request):
+        params = request.query_params
+        expected = os.environ.get("WHATSAPP_VERIFY_TOKEN", "maishago-verify")
+        if (params.get("hub.mode") == "subscribe"
+                and params.get("hub.verify_token") == expected):
+            return PlainTextResponse(params.get("hub.challenge", ""))
+        return PlainTextResponse("verification failed", status_code=403)
+
+    @app.post("/webhook/whatsapp")
+    async def whatsapp_message(request: Request):
+        body = await request.json()
+        replies = []
+        for entry in body.get("entry", []):
+            for change in entry.get("changes", []):
+                value = change.get("value", {})
+                for msg in value.get("messages", []):
+                    buyer_id = msg.get("from", "unknown")
+                    if msg.get("type") == "text":
+                        text = msg.get("text", {}).get("body", "")
+                        reply = store.handle_message(buyer_id, text)
+                    elif msg.get("type") == "image":
+                        # Media download needs WHATSAPP_TOKEN; without it we
+                        # honestly ask for pasted text instead of faking OCR.
+                        from .engine import Reply
+                        session = store.get_session(buyer_id)
+                        text = session.templates.ask_alert_text(session.language)
+                        reply = Reply(text=text, state=session.state,
+                                      price=session.current_offer,
+                                      agreed_price=session.agreed_price)
+                    else:
+                        continue
+                    _send_whatsapp_text(buyer_id, reply.text)
+                    replies.append(_reply_payload(buyer_id, reply))
+        return {"status": "received", "replies": replies}
+
+    # -- Twilio WhatsApp sandbox ---------------------------------------------
+    @app.post("/webhook/twilio")
+    async def twilio_message(request: Request):
+        form = await request.form()
+        buyer_id = str(form.get("From", "twilio-unknown"))
+        body_text = str(form.get("Body", "") or "")
+        media_url = form.get("MediaUrl0")
+        if media_url and not body_text:
+            result = _ocr_from_url(str(media_url), ocr)
+            if result and result.text:
+                body_text = result.text
+            else:
+                session = store.get_session(buyer_id)
+                text = session.templates.ask_alert_text(session.language)
+                return PlainTextResponse(_twiml(text),
+                                         media_type="application/xml")
+        reply = store.handle_message(buyer_id, body_text)
+        return PlainTextResponse(_twiml(reply.text),
+                                 media_type="application/xml")
+
+    return app
+
+
+def _ocr_from_url(url: str, ocr):
+    try:
+        with urllib.request.urlopen(url, timeout=10) as resp:
+            return ocr.extract_text(resp.read())
+    except Exception:
+        return None
+
+
+def _twiml(text: str) -> str:
+    return ("<?xml version='1.0' encoding='UTF-8'?>"
+            f"<Response><Message>{escape(text)}</Message></Response>")
+
+
+app = create_app()
