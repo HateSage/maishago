@@ -251,8 +251,11 @@ class Store:
                 "buyer_id": r["buyer_id"], "state": state,
                 "language": d.get("language") or "english",
                 "product": d.get("product_name"),
-                "asking_price": product.asking_price if product else None,
-                "floor_price": product.floor_price if product else None,
+                "quantity": int(d.get("quantity") or 1),
+                "asking_price": (product.asking_price * int(d.get("quantity") or 1)
+                                 if product else None),
+                "floor_price": (product.floor_price * int(d.get("quantity") or 1)
+                                if product else None),
                 "current_offer": d.get("current_offer"),
                 "last_buyer_offer": d.get("last_buyer_offer"),
                 "agreed_price": d.get("agreed_price"),

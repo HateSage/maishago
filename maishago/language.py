@@ -95,8 +95,18 @@ class Templates:
             "yoruba": f"Kaabo! Emi ni MaiShago, mo n ta fun olowo ile itaja paapaa nigba ti o ba sun. Kini o fe ra?\n{catalogue_lines}",
         }[lang]
 
-    def quote(self, lang: str, product: str, price: int) -> str:
+    def quote(self, lang: str, product: str, price: int,
+              quantity: int = 1, unit_price: int | None = None) -> str:
         p = money(price)
+        if quantity > 1 and unit_price is not None:
+            u = money(unit_price)
+            return {
+                "pidgin": f"{quantity} x {product} na {u} each, total na {p}. How much you fit pay for all?",
+                "english": f"{quantity} x {product} at {u} each — that's {p} total. What can you pay for all of them?",
+                "hausa": f"{quantity} x {product}, kowanne {u}, jimilla {p}. Nawa za ka iya biya duka?",
+                "igbo": f"{quantity} x {product}, nke obula {u}, ngukota {p}. Ego ole ka i nwere ike ikwu maka ha niile?",
+                "yoruba": f"{quantity} x {product}, okan {u}, apapo {p}. Elo ni o le san fun gbogbo won?",
+            }[lang]
         return {
             "pidgin": f"The {product} na {p}. Na correct quality be this. How much you fit pay?",
             "english": f"The {product} is {p}. It's good quality. What can you pay?",

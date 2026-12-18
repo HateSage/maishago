@@ -66,6 +66,7 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
  <div id="quick">
   <button onclick="quick(this)">How much are the sneakers?</button>
   <button onclick="quick(this)">I can pay 30k</button>
+  <button onclick="quick(this)">I need 10 Ankara fabrics</button>
   <button onclick="quick(this)">35k is my last price</button>
   <button onclick="quick(this)">Let's do 38k</button>
   <button onclick="quick(this)">Okay, 39,500. I will pay now</button>
@@ -184,7 +185,7 @@ function haggleCard(h){
  return `<article class="card"><div class="row"><b>👤 ${buyerName(h.buyer_id)}</b>
   <span><span class="badge lang">${esc(langName[h.language]||h.language)}</span>
   <span class="badge ${esc(h.payment_status)}">${esc(h.payment_label)}</span></span></div>
-  <div style="margin-top:.35rem">🛒 <b>${esc(h.product||"—")}</b> · state: ${esc(h.state)} · rounds: ${h.rounds}${h.reference?" · ref "+esc(h.reference):""}</div>
+  <div style="margin-top:.35rem">🛒 <b>${h.quantity>1?h.quantity+" x ":""}${esc(h.product||"—")}</b> · state: ${esc(h.state)} · rounds: ${h.rounds}${h.reference?" · ref "+esc(h.reference):""}</div>
   <div class="prices">
    <div class="price"><small>Asking</small><b>${fmt(h.asking_price)}</b></div>
    <div class="price"><small>Buyer last offer</small><b>${fmt(h.last_buyer_offer)}</b></div>

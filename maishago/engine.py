@@ -120,6 +120,32 @@ def parse_offer(text: str, context_price: int | None = None) -> int | None:
     return None
 
 
+def parse_quantity(text: str, product: Product | None = None) -> int | None:
+    """Quantity requested, e.g. '10 Ankara fabrics', 'two sneakers',
+    'I need 5', 'make it 3 pieces'.  Prices ('30k', '30000') and sizes
+    are not quantities."""
+    low = text.lower()
+    aliases = product.aliases if product else ()
+    # number / number-word directly before the product (allowing adjectives)
+    for alias in aliases:
+        m = re.search(r"\b(\d{1,3})\s+(?:[a-z]+\s+){0,2}" + re.escape(alias), low)
+        if m and int(m.group(1)) >= 1:
+            return int(m.group(1))
+        m = re.search(r"\b(" + "|".join(_WORD_VALUES) + r")\s+(?:[a-z]+\s+){0,2}" + re.escape(alias), low)
+        if m:
+            return _WORD_VALUES[m.group(1)]
+    m = re.search(r"\b(\d{1,3})\s*(?:x|pieces?|pcs|units?|items?)\b", low)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\b(?:need|want|buy|take|make it|quantity(?: of)?)\s+(\d{1,3})\b(?!\s*k\b)", low)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\b(?:need|want|buy|take)\s+(" + "|".join(_WORD_VALUES) + r")\b", low)
+    if m:
+        return _WORD_VALUES[m.group(1)]
+    return None
+
+
 _ACCEPT_RE = re.compile(
     r"\b(deal|agreed|agree|accept|accepted|oya|send account|account number|"
     r"i go pay|i will pay|i'll pay|make i pay|na so|sharp|okay|ok|fine|"
@@ -172,6 +198,7 @@ class Session:
 
     state: State = State.GREETING
     product: Product | None = None
+    quantity: int = 1
     current_offer: int | None = None     # seller's current price
     last_buyer_offer: int | None = None  # buyer's latest offer (monitor)
     rounds: int = 0
@@ -213,6 +240,21 @@ class Session:
                 return product
         return None
 
+    @property
+    def product_label(self) -> str:
+        if self.product is None:
+            return ""
+        return (f"{self.quantity} x {self.product.name}"
+                if self.quantity > 1 else self.product.name)
+
+    @property
+    def floor_total(self) -> int:
+        return self.product.floor_price * self.quantity if self.product else 0
+
+    @property
+    def asking_total(self) -> int:
+        return self.product.asking_price * self.quantity if self.product else 0
+
     # -- main entry --------------------------------------------------------
     def handle(self, text: str) -> Reply:
         text = (text or "").strip()
@@ -232,16 +274,16 @@ class Session:
             if product is None:
                 return self._say(self.templates.done(lang))
             self._reset_for_new_product()
-            return self._quote(product)
+            return self._quote(product, parse_quantity(text, product) or 1)
         if (_WALK_AWAY_RE.search(text) and self.product is not None
                 and parse_offer(text, self.current_offer) is None):
             self._set_state(State.WALKED_AWAY)
             return self._say(self.templates.walk_away(
-                lang, self.product.name, self.current_offer))
+                lang, self.product_label, self.current_offer))
         if self.state in (State.GREETING, State.WALKED_AWAY):
             product = self._find_product(text)
             if product is not None:
-                return self._quote(product)
+                return self._quote(product, parse_quantity(text, product) or 1)
             if _GREETING_RE.search(text) or self.state == State.GREETING:
                 self._set_state(State.GREETING)
                 return self._say(self.templates.greeting(
@@ -252,17 +294,22 @@ class Session:
         # QUOTE / HAGGLING
         product = self._find_product(text)
         if product is not None and product is not self.product:
-            return self._quote(product)
+            return self._quote(product, parse_quantity(text, product) or 1)
+        qty = parse_quantity(text, self.product)
+        if qty is not None and qty != self.quantity and parse_offer(
+                text, context_price=self.current_offer) is None:
+            return self._quote(self.product, qty)  # quantity change: requote total
         offer = parse_offer(text, context_price=self.current_offer)
         if offer is None:
             if _ACCEPT_RE.search(text):
                 return self._agree(self.current_offer)
             return self._say(self.templates.prompt_offer(
-                lang, self.product.name, self.current_offer))
+                lang, self.product_label, self.current_offer))
         return self._handle_offer(offer)
 
     def _reset_for_new_product(self) -> None:
         self.product = None
+        self.quantity = 1
         self.current_offer = None
         self.last_buyer_offer = None
         self.rounds = 0
@@ -271,23 +318,25 @@ class Session:
         self.reference = None
         self.virtual_account = None
 
-    def _quote(self, product: Product) -> Reply:
+    def _quote(self, product: Product, quantity: int = 1) -> Reply:
         self._reset_for_new_product()
         self.product = product
-        self.current_offer = product.asking_price
+        self.quantity = max(1, min(int(quantity), product.stock or int(quantity)))
+        self.current_offer = self.asking_total
         self._set_state(State.QUOTE)
         return self._say(self.templates.quote(
-            self.language, product.name, product.asking_price))
+            self.language, product.name, self.current_offer,
+            quantity=self.quantity, unit_price=product.asking_price))
 
     def _handle_offer(self, offer: int) -> Reply:
         self.last_buyer_offer = offer
         product = self.product
-        floor = product.floor_price
+        floor = self.floor_total  # floor scales with quantity
         # Buyer meets (or beats) the seller's price: agree at seller price.
         if offer >= self.current_offer:
             return self._agree(self.current_offer)
         # Close enough and at/above floor: accept the buyer's offer.
-        if offer >= floor and offer >= self.current_offer - 1000:
+        if offer >= floor and offer >= self.current_offer - 1000 * self.quantity:
             return self._agree(offer)
         # After a final offer, any at/above-floor offer closes the deal;
         # below-floor offers never do.
@@ -300,7 +349,7 @@ class Session:
         fraction = _CONCESSIONS[min(self.rounds - 1, len(_CONCESSIONS) - 1)]
         counter = self.current_offer - _round500(gap * fraction)
         if counter >= self.current_offer and self.current_offer > floor:
-            counter = self.current_offer - 500
+            counter = self.current_offer - 500 * self.quantity
         counter = max(counter, floor)          # <-- floor enforced in code
         if counter <= offer:                    # gap fully closed above floor
             return self._agree(max(offer, floor))
@@ -313,7 +362,7 @@ class Session:
 
     def _agree(self, price: int) -> Reply:
         assert self.product is not None
-        price = max(price, self.product.floor_price)   # belt and braces
+        price = max(price, self.floor_total)   # belt and braces
         self.agreed_price = price
         self.current_offer = price
         self.reference = "MS-" + secrets.token_hex(3).upper()
@@ -327,7 +376,7 @@ class Session:
         self._set_state(State.AGREED)
         self._set_state(State.AWAITING_PAYMENT)
         return self._say(self.templates.agreed(
-            self.language, self.product.name, price,
+            self.language, self.product_label, price,
             self.virtual_account.bank_name,
             self.virtual_account.account_name,
             self.virtual_account.account_number,
@@ -346,7 +395,7 @@ class Session:
         sender = verdict.alert.sender or self.expected_sender or ""
         notification = (
             f"\u2705 MaiShago: {money(self.agreed_price)} confirmed from "
-            f"{sender or 'buyer'} for {self.product.name} "
+            f"{sender or 'buyer'} for {self.product_label} "
             f"(ref {self.reference}, alert ref {verdict.alert.reference}). "
             "Release goods.")
         self.seller_notifications.append(notification)
@@ -391,7 +440,7 @@ class Session:
         notification = (
             f"\u2705 MaiShago: {money(self.agreed_price)} confirmed via "
             f"virtual account {self.virtual_account.account_number} from "
-            f"{sender} for {self.product.name} (ref {self.reference}, "
+            f"{sender} for {self.product_label} (ref {self.reference}, "
             f"txn {result.transaction_reference}). Release goods.")
         self.seller_notifications.append(notification)
         reply = self._say(
@@ -428,6 +477,7 @@ class Session:
             "buyer_id": self.buyer_id,
             "state": self.state.value,
             "product_name": self.product.name if self.product else None,
+            "quantity": self.quantity,
             "current_offer": self.current_offer,
             "last_buyer_offer": self.last_buyer_offer,
             "rounds": self.rounds,
@@ -454,6 +504,7 @@ class Session:
         session.state = State(data["state"])
         session.product = next(
             (p for p in catalogue if p.name == data.get("product_name")), None)
+        session.quantity = int(data.get("quantity") or 1)
         session.current_offer = data.get("current_offer")
         session.last_buyer_offer = data.get("last_buyer_offer")
         session.rounds = data.get("rounds", 0)

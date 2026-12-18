@@ -1,7 +1,7 @@
 import random
 import unittest
 
-from maishago.engine import Session, State, parse_offer
+from maishago.engine import Session, State, parse_offer, parse_quantity
 from maishago.language import detect_language, detect_language_signal
 
 
@@ -67,6 +67,38 @@ class DefaultLanguageTests(unittest.TestCase):
         r = h.handle("Sannu, nawa ne sneakers din?")
         self.assertEqual(h.language, "hausa")
         self.assertIn("\u20a645,000 ne", r.text)
+
+
+class QuantityTests(unittest.TestCase):
+    def test_parse_quantity(self):
+        from maishago.engine import default_catalogue
+        ankara = default_catalogue()[1]
+        self.assertEqual(parse_quantity("I need 10 Ankara fabrics", ankara), 10)
+        self.assertEqual(parse_quantity("two sneakers please", default_catalogue()[0]), 2)
+        self.assertIsNone(parse_quantity("I can pay 30k", ankara))
+
+    def test_quantity_total_and_floor_scale(self):
+        s = Session(expected_sender="Chinedu Okafor")
+        r = s.handle("I need 10 Ankara fabrics")
+        self.assertEqual(s.language, "english")
+        self.assertEqual((s.quantity, r.price), (10, 180000))
+        self.assertIn("10 x ankara", r.text)
+        self.assertIn("\u20a6180,000 total", r.text)
+        self.assertEqual(s.floor_total, 140000)
+        for _ in range(8):  # lowball hard: never below 10 x floor
+            r = s.handle("I can pay 100k")
+            self.assertGreaterEqual(r.price, 140000)
+        self.assertIsNone(s.agreed_price)
+        r = s.handle("Okay, I will pay 145k")
+        # within tolerance/final-offer rules or counter above floor; never < floor
+        if s.agreed_price is not None:
+            self.assertGreaterEqual(s.agreed_price, 140000)
+
+    def test_quantity_change_requotes(self):
+        s = Session()
+        s.handle("How much are the sneakers?")
+        r = s.handle("Make it 2 pieces")
+        self.assertEqual((s.quantity, r.price), (2, 90000))
 
 
 class NegotiationTests(unittest.TestCase):
