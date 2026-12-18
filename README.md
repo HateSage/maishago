@@ -178,8 +178,15 @@ idempotent; a second different payment to a settled account flags.
 3. Expose the backend publicly (deploy, or a tunnel like ngrok for testing).
 4. In the sandbox settings, set **"When a message comes in"** to
    `https://<your-host>/webhook/twilio` (POST).
-5. Message the sandbox number — MaiShago replies. No tokens needed in code
-   for sandbox replies (TwiML).
+5. Set `TWILIO_ACCOUNT_SID` + `TWILIO_AUTH_TOKEN` in the host env
+   (secure storage only, never in chat/repo). The trial Tryout flow
+   receives the webhook but does **not** deliver a direct TwiML reply,
+   so with credentials set MaiShago sends each reply through Twilio's
+   Messages API (`From` defaults to `whatsapp:+17372508034`, override
+   with `TWILIO_WHATSAPP_FROM`) and returns empty TwiML. Without
+   credentials it falls back to a TwiML reply (classic sandbox).
+6. Message the sandbox number — MaiShago replies on WhatsApp.
+   `/health` reports `twilio_reply_mode` (`messages_api`/`twiml`).
 
 ### Option B — WhatsApp Cloud API (Meta, production path)
 1. Create a Meta developer app → add the **WhatsApp** product.

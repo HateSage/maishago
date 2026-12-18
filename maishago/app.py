@@ -1,17 +1,28 @@
 """FastAPI backend: WhatsApp Cloud API + Twilio webhooks, seller log, demo.
 
 No live connection is made by default.  Outbound WhatsApp sending only
-happens if WHATSAPP_TOKEN / WHATSAPP_PHONE_NUMBER_ID are configured (via
-secure storage / environment, never in chat); otherwise replies are
-returned in the webhook response and logged, which is what local testing
-and the demo need.
+happens if the relevant provider credentials are configured (via secure
+storage / environment, never in chat); otherwise replies are returned in
+the webhook response and logged, which is what local testing and the
+demo need.
+
+Twilio note: the trial Tryout/sandbox flow does not deliver a direct
+TwiML ``<Message>`` response, so when TWILIO_ACCOUNT_SID +
+TWILIO_AUTH_TOKEN are set the reply is sent through Twilio's Messages
+API instead and the webhook returns an empty TwiML response.  Without
+credentials it falls back to TwiML (classic sandbox behaviour).
 """
 from __future__ import annotations
 
+import base64
 import json
+import logging
 import os
+import urllib.parse
 import urllib.request
 from xml.sax.saxutils import escape
+
+logger = logging.getLogger(__name__)
 
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
@@ -59,7 +70,69 @@ def _send_whatsapp_text(to: str, text: str) -> bool:
         return False
 
 
-def create_app(db_path: str | None = None, payment_provider=None) -> FastAPI:
+DEFAULT_TWILIO_WHATSAPP_FROM = "whatsapp:+17372508034"
+
+
+def _whatsapp_address(value: str) -> str:
+    """Normalise a number to Twilio's ``whatsapp:+<E.164>`` form."""
+    value = (value or "").strip()
+    if value.lower().startswith("whatsapp:"):
+        return "whatsapp:" + value.split(":", 1)[1].strip()
+    return f"whatsapp:{value}"
+
+
+def _twilio_api_transport(url: str, headers: dict, form: dict,
+                          timeout: float) -> dict:
+    """Default transport: form-encoded POST, parsed JSON response."""
+    req = urllib.request.Request(
+        url, data=urllib.parse.urlencode(form).encode(), headers=headers)
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode() or "{}")
+
+
+def _send_twilio_whatsapp_text(to: str, text: str,
+                               transport=None) -> bool:
+    """Send a WhatsApp reply via Twilio's Messages API.
+
+    Returns True only if credentials are configured and Twilio accepted
+    the message.  ``transport(url, headers, form, timeout) -> dict`` is
+    injectable so tests never touch the network or real credentials.
+    """
+    account_sid = os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+    auth_token = os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+    if not account_sid or not auth_token:
+        return False
+    sender = _whatsapp_address(
+        os.environ.get("TWILIO_WHATSAPP_FROM", "").strip()
+        or DEFAULT_TWILIO_WHATSAPP_FROM)
+    url = (f"https://api.twilio.com/2010-04-01/Accounts/"
+           f"{urllib.parse.quote(account_sid, safe='')}/Messages.json")
+    basic = base64.b64encode(
+        f"{account_sid}:{auth_token}".encode()).decode()
+    headers = {"Authorization": f"Basic {basic}",
+               "Content-Type": "application/x-www-form-urlencoded"}
+    form = {"From": sender, "To": _whatsapp_address(to), "Body": text}
+    try:
+        (transport or _twilio_api_transport)(url, headers, form, 10.0)
+        return True
+    except Exception:
+        # Never log credentials or the message body; caller falls back
+        # to TwiML so classic sandbox setups still get a reply.
+        logger.exception("Twilio Messages API send failed")
+        return False
+
+
+def _twilio_reply_response(buyer_id: str, text: str, transport=None):
+    """API send + empty TwiML when configured, else TwiML reply."""
+    if _send_twilio_whatsapp_text(buyer_id, text, transport=transport):
+        return PlainTextResponse(
+            "<?xml version='1.0' encoding='UTF-8'?><Response></Response>",
+            media_type="application/xml")
+    return PlainTextResponse(_twiml(text), media_type="application/xml")
+
+
+def create_app(db_path: str | None = None, payment_provider=None,
+               twilio_transport=None) -> FastAPI:
     store = Store(db_path or os.environ.get("MAISHAGO_DB", "maishago.db"),
                   payment_provider=payment_provider)
     ocr = get_ocr_provider()
@@ -70,7 +143,12 @@ def create_app(db_path: str | None = None, payment_provider=None) -> FastAPI:
     @app.get("/health")
     def health():
         return {"status": "ok", "ocr": ocr.name,
-                "payment_provider": store.payment_provider.name}
+                "payment_provider": store.payment_provider.name,
+                "twilio_reply_mode": (
+                    "messages_api"
+                    if os.environ.get("TWILIO_ACCOUNT_SID", "").strip()
+                    and os.environ.get("TWILIO_AUTH_TOKEN", "").strip()
+                    else "twiml")}
 
     @app.get("/", response_class=HTMLResponse)
     def seller_log():
@@ -256,11 +334,11 @@ def create_app(db_path: str | None = None, payment_provider=None) -> FastAPI:
             else:
                 session = store.get_session(buyer_id)
                 text = session.templates.ask_alert_text(session.language)
-                return PlainTextResponse(_twiml(text),
-                                         media_type="application/xml")
+                return _twilio_reply_response(
+                    buyer_id, text, transport=twilio_transport)
         reply = store.handle_message(buyer_id, body_text)
-        return PlainTextResponse(_twiml(reply.text),
-                                 media_type="application/xml")
+        return _twilio_reply_response(
+            buyer_id, reply.text, transport=twilio_transport)
 
     return app
 
