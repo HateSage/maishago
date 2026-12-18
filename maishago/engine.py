@@ -12,7 +12,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from .alerts import Alert, AlertChecker, Verdict
-from .language import Templates, detect_language, money
+from .language import DEFAULT_LANGUAGE, Templates, detect_language_signal, money
 from .llm import RuleBasedPhrasing
 from .payments import (MockVirtualAccountProvider, PaymentProviderError,
                        PaymentResult, VirtualAccount, get_payment_provider)
@@ -179,7 +179,7 @@ class Session:
     agreed_price: int | None = None
     reference: str | None = None
     virtual_account: VirtualAccount | None = None
-    language: str = "english"
+    language: str = DEFAULT_LANGUAGE
     history: list[dict] = field(default_factory=list)
     state_history: list[str] = field(default_factory=lambda: [State.GREETING.value])
     seller_notifications: list[str] = field(default_factory=list)
@@ -217,8 +217,11 @@ class Session:
     def handle(self, text: str) -> Reply:
         text = (text or "").strip()
         self.history.append({"role": "buyer", "text": text})
-        detected = detect_language(text)
-        if detected != "english" or self.language == "english":
+        # English by default; switch only when the buyer writes in
+        # another language (neutral offers like "30k" keep the current
+        # language, explicit English switches back).
+        detected = detect_language_signal(text)
+        if detected is not None:
             self.language = detected
         lang = self.language
 
@@ -461,7 +464,7 @@ class Session:
             session.virtual_account = session.payment_provider.register(
                 VirtualAccount.from_dict(data["virtual_account"]))
         session.expected_sender = data.get("expected_sender")
-        session.language = data.get("language", "english")
+        session.language = data.get("language", DEFAULT_LANGUAGE)
         session.history = data.get("history", [])
         session.state_history = data.get("state_history", [session.state.value])
         session.seller_notifications = data.get("seller_notifications", [])

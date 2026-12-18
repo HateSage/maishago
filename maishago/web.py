@@ -61,14 +61,16 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
  #quick button{width:auto;height:auto;border-radius:16px;padding:.35rem .7rem;font-size:.85rem;background:#128c7e}
 </style></head><body>
 <div id="phone">
- <header><b>🛍️ MaiShago</b><small>online — dey shop, even when oga dey sleep · <a href="/monitor" style="color:#c8f7d4">seller monitor</a></small></header>
+ <header><b>🛍️ MaiShago</b><small>online — selling for the shop owner, even while they sleep · <a href="/monitor" style="color:#c8f7d4">seller monitor</a></small></header>
  <div id="chat"></div>
  <div id="quick">
-  <button onclick="quick(this)">How much be the sneakers?</button>
-  <button onclick="quick(this)">I get 30k abeg</button>
-  <button onclick="quick(this)">35k na my last</button>
-  <button onclick="quick(this)">Make we do 38k</button>
-  <button onclick="quick(this)">Oya 39,500, I go pay now</button>
+  <button onclick="quick(this)">How much are the sneakers?</button>
+  <button onclick="quick(this)">I can pay 30k</button>
+  <button onclick="quick(this)">35k is my last price</button>
+  <button onclick="quick(this)">Let's do 38k</button>
+  <button onclick="quick(this)">Okay, 39,500. I will pay now</button>
+  <button onclick="quick(this)">Abeg, how much be the sneakers?</button>
+  <button onclick="quick(this)">Sannu, nawa ne sneakers din?</button>
   <button onclick="payVA(9500)">Pay ₦9,500 to virtual account</button>
   <button onclick="payVA()">Pay exact amount to virtual account</button>
   <button onclick="sendFake()">Send fake alert</button>
@@ -107,7 +109,7 @@ async function payVA(amount){
 function sendFake(){post(`Credit Alert: ₦9,500.00 received from EMEKA FRAUD via GTBank on ${stamp()}. Ref: FTFAKE${Date.now()}`);}
 function sendReal(){post(`Credit Alert: ₦39,500.00 received from CHINEDU OKAFOR via GTBank on ${stamp()}. Ref: FT${Date.now()}`);}
 function resetChat(){buyerId="demo-"+Math.random().toString(36).slice(2,9);chat.innerHTML="";greet();}
-function greet(){add("Welcome! Na MaiShago be this. Ask me price — try the buttons below, or type your own haggle.","maishago");}
+function greet(){add("Welcome! This is MaiShago. Ask me for a price — try the buttons below, or type your own haggle. I reply in English unless you write in Pidgin, Hausa, Yoruba or Igbo.","maishago");}
 input.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
 greet();
 </script></body></html>"""

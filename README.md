@@ -5,7 +5,7 @@
 A WhatsApp AI agent for Nigerian online sellers that does the two things
 existing storefront/bookkeeping tools don't:
 
-1. **Haggles** in Pidgin, Hausa, Yoruba or English — within a floor price
+1. **Haggles** in English by default, switching to Pidgin, Hausa, Yoruba or Igbo only when the buyer writes in that language — within a floor price
    the seller sets. The floor is enforced in code; the AI can never sell
    below it.
 2. **Blocks fake transfer alerts** — verifies the payment alert against
@@ -101,7 +101,7 @@ Buyer message (WhatsApp / Twilio / web simulator / CLI)
 |---|---|
 | `maishago/engine.py` | Catalogue, state machine (greeting → quote → haggling → agreed → awaiting payment → verified/flagged → done), floor enforcement, shrinking concessions (20%→15%→10%→5% of gap), max rounds → final offer, walk-away, offer parsing (`30k`, `₦30,000`, `thirty thousand`, …) |
 | `maishago/alerts.py` | Alert text parser (amount/sender/bank/date/reference) + matcher: wrong amount, wrong sender, stale (>24h), future-dated, duplicate reference → FLAGGED with reasons |
-| `maishago/language.py` | Pidgin/English/Hausa/Yoruba templates + language detection |
+| `maishago/language.py` | English-default + Pidgin/Hausa/Igbo/Yoruba templates + language detection |
 | `maishago/llm.py` | Optional LLM rephrasing (env key); numbers validated, template fallback. Prices never touch the LLM |
 | `maishago/ocr.py` | Pluggable OCR: pytesseract+tesseract if present, else honest stub asking buyer to paste alert text |
 | `maishago/store.py` | SQLite: products (seeded), conversations, messages, orders, seen alert references |

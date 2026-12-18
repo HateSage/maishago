@@ -114,7 +114,7 @@ class EngineVirtualAccountTests(unittest.TestCase):
         session = run_va_demo(print_fn=lines.append)
         transcript = "\n".join(lines)
         self.assertIn("virtual account", transcript.lower())
-        self.assertIn("Payment no confirm", transcript)
+        self.assertIn("Payment not confirmed", transcript)
         self.assertIn("Release goods", transcript)
         self.assertEqual(session.state, State.DONE)
 

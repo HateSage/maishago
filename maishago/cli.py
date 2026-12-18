@@ -16,11 +16,11 @@ def _stamp(now: datetime) -> str:
 def demo_script(now: datetime | None = None) -> list[str]:
     now = now or datetime.now()
     return [
-        "How much be the sneakers?",
-        "I get 30k abeg, na wetin dey my hand",
-        "35k na my last, abeg no vex",
-        "Make we do 38k",
-        "Oya 39,500, I go pay now",
+        "How much are the sneakers?",
+        "I can pay 30k",
+        "35k is my last price",
+        "Let's do 38k",
+        "Okay, 39,500. I will pay now",
         # Fake alert: edited amount + wrong sender.
         (f"Credit Alert: \u20a69,500.00 received from EMEKA FRAUD via "
          f"GTBank on {_stamp(now)}. Ref: FTFAKE20261213"),
@@ -34,7 +34,7 @@ def run_demo(print_fn=print) -> Session:
     """Run the PLAN.md demo end-to-end; returns the finished session."""
     session = Session(buyer_id="demo-buyer", expected_sender=BUYER_NAME)
     print_fn("=" * 62)
-    print_fn("MaiShago demo — haggling + fake-alert shield (Pidgin)")
+    print_fn("MaiShago demo — haggling + fake-alert shield (English by default)")
     print_fn("Sneakers: asking \u20a645,000 · seller floor \u20a638,000 (secret)")
     print_fn("=" * 62)
     for message in demo_script():

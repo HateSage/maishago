@@ -88,7 +88,7 @@ class DemoTests(unittest.TestCase):
         session = run_demo(print_fn=lines.append)
         transcript = "\n".join(lines)
         self.assertEqual(session.agreed_price, 39500)
-        self.assertIn("Alert no match", transcript)
+        self.assertIn("That alert doesn't match", transcript)
         self.assertIn("Payment confirmed", transcript)
         self.assertIn("Seller notification", transcript)
         self.assertEqual(

@@ -6,7 +6,8 @@ module only turns a decision into words.  An LLM provider (see
 change a price: the engine passes finished numbers in, and the LLM layer
 validates that every number survives rephrasing.
 
-Templates cover Pidgin, English, Hausa, Igbo and Yoruba.  The Hausa/Igbo/Yoruba lines
+English is the default. Templates also cover Pidgin, Hausa, Igbo and
+Yoruba, used only when the buyer writes in that language.  The Hausa/Igbo/Yoruba lines
 are simple, functional phrasing and should get a native-speaker review
 before production use.
 """
@@ -14,7 +15,8 @@ from __future__ import annotations
 
 import re
 
-LANGUAGES = ("pidgin", "english", "hausa", "igbo", "yoruba")
+LANGUAGES = ("english", "pidgin", "hausa", "igbo", "yoruba")
+DEFAULT_LANGUAGE = "english"
 
 
 def money(amount: int) -> str:
@@ -38,10 +40,24 @@ _YORUBA_MARKERS = (
     "bawo", "elo ni", "elo", "mo fe", "jowo", "ejo", "eseun", "se o",
     "owo mi", "ma binu", "dara", "kaabo", "eku",
 )
+_ENGLISH_MARKERS = (
+    "how much is", "how much are", "how much does", "i can pay",
+    "i will pay", "i'll pay", "i want to buy", "i would like",
+    "my last price", "is my last", "let's do", "lets do", "hello",
+    "good morning", "good afternoon", "good evening", "please",
+    "thank you", "is it available", "what is the price",
+    "can you reduce", "i accept", "i agree",
+)
 
 
-def detect_language(text: str) -> str:
-    """Very small marker-based detector; defaults to English."""
+def detect_language_signal(text: str) -> str | None:
+    """Language the buyer actually signalled, or None if neutral.
+
+    Neutral messages (e.g. a bare "30k") carry no language signal, so
+    the caller keeps the conversation language — English for a new
+    buyer.  Another language is returned only on its own markers;
+    explicit English markers switch a conversation back to English.
+    """
     low = f" {text.lower()} "
     scores = {
         "pidgin": sum(m in low for m in _PIDGIN_MARKERS),
@@ -50,7 +66,16 @@ def detect_language(text: str) -> str:
         "yoruba": sum(m in low for m in _YORUBA_MARKERS),
     }
     best = max(scores, key=scores.get)
-    return best if scores[best] > 0 else "english"
+    if scores[best] > 0:
+        return best
+    if any(m in low for m in _ENGLISH_MARKERS):
+        return "english"
+    return None
+
+
+def detect_language(text: str) -> str:
+    """Very small marker-based detector; defaults to English."""
+    return detect_language_signal(text) or DEFAULT_LANGUAGE
 
 
 class Templates:

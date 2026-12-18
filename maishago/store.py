@@ -326,11 +326,11 @@ class Store:
             return {"seeded": False, "reason": "demo data already present"}
         stamp = datetime.now().strftime("%d/%m/%Y %H:%M")
         scripts = [
-            # Pidgin, sneakers: full haggle -> VA -> wrong flagged -> exact verified
+            # English (default), sneakers: full haggle -> VA -> wrong flagged -> exact verified
             ("demo-monitor-chinedu", "Chinedu Okafor",
-             ["How much be the sneakers?", "I get 30k abeg",
-              "35k na my last", "Make we do 38k",
-              "Oya 39,500, I go pay now"], [9500, None]),
+             ["How much are the sneakers?", "I can pay 30k",
+              "35k is my last price", "Let's do 38k",
+              "Okay, 39,500. I will pay now"], [9500, None]),
             # Hausa, ankara: mid-haggle
             ("demo-monitor-aisha", "Aisha Bello",
              ["Sannu, ina son ankara, nawa ne?", "Zan biya 10000 kacal"], []),

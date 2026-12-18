@@ -2,7 +2,7 @@ import random
 import unittest
 
 from maishago.engine import Session, State, parse_offer
-from maishago.language import detect_language
+from maishago.language import detect_language, detect_language_signal
 
 
 class ParseOfferTests(unittest.TestCase):
@@ -36,6 +36,37 @@ class LanguageTests(unittest.TestCase):
         self.assertEqual(detect_language("Nnoo, kedu onu ahia sneakers?"), "igbo")
         self.assertEqual(detect_language("Bawo, elo ni sneakers naa?"), "yoruba")
         self.assertEqual(detect_language("How much are the sneakers?"), "english")
+        self.assertEqual(detect_language("30k"), "english")  # neutral -> default
+        self.assertIsNone(detect_language_signal("30k"))
+
+
+class DefaultLanguageTests(unittest.TestCase):
+    def test_english_by_default(self):
+        s = Session(expected_sender="Chinedu Okafor")
+        r = s.handle("Hello")
+        self.assertEqual(s.language, "english")
+        self.assertIn("Welcome! This is MaiShago", r.text)
+        r = s.handle("How much are the sneakers?")
+        self.assertEqual(s.language, "english")
+        self.assertIn("is \u20a645,000", r.text)
+        r = s.handle("30k")  # neutral offer stays English
+        self.assertEqual(s.language, "english")
+        self.assertIn("That's a bit low", r.text)
+
+    def test_switches_only_when_buyer_uses_language(self):
+        s = Session(expected_sender="Chinedu Okafor")
+        r = s.handle("Abeg, how much be the sneakers?")
+        self.assertEqual(s.language, "pidgin")
+        self.assertIn("na \u20a645,000", r.text)
+        s.handle("30k")  # neutral keeps Pidgin
+        self.assertEqual(s.language, "pidgin")
+        r = s.handle("Please, I can pay 35k")  # explicit English switches back
+        self.assertEqual(s.language, "english")
+
+        h = Session(expected_sender="Aisha Bello")
+        r = h.handle("Sannu, nawa ne sneakers din?")
+        self.assertEqual(h.language, "hausa")
+        self.assertIn("\u20a645,000 ne", r.text)
 
 
 class NegotiationTests(unittest.TestCase):
