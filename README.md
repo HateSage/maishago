@@ -102,7 +102,7 @@ Buyer message (WhatsApp / Twilio / web simulator / CLI)
 | `maishago/engine.py` | Catalogue, state machine (greeting → quote → haggling → agreed → awaiting payment → verified/flagged → done), floor enforcement, shrinking concessions (20%→15%→10%→5% of gap), max rounds → final offer, walk-away, offer parsing (`30k`, `₦30,000`, `thirty thousand`, …) |
 | `maishago/alerts.py` | Alert text parser (amount/sender/bank/date/reference) + matcher: wrong amount, wrong sender, stale (>24h), future-dated, duplicate reference → FLAGGED with reasons |
 | `maishago/language.py` | English-default + Pidgin/Hausa/Igbo/Yoruba templates + language detection |
-| `maishago/llm.py` | Optional LLM rephrasing (env key); numbers validated, template fallback. Prices never touch the LLM |
+| `maishago/llm.py` | Optional LLM rephrasing (Gemini free tier or any OpenAI-compatible provider, env key); numbers validated, template fallback. Prices never touch the LLM |
 | `maishago/ocr.py` | Pluggable OCR: pytesseract+tesseract if present, else honest stub asking buyer to paste alert text |
 | `maishago/store.py` | SQLite: products (seeded), conversations, messages, orders, seen alert references |
 | `maishago/app.py` | FastAPI: WhatsApp Cloud API webhook, Twilio webhook, `/api/chat`, `/api/alert-image`, `/webhook/paystack` (signed) + `/webhook/mock-payment` + `/api/simulate-payment`, seller log, demo simulator, `/monitor` |
@@ -122,7 +122,9 @@ Copy `.env.example` and set values in your environment / host settings.
 | `WHATSAPP_VERIFY_TOKEN` | String you invent; must match the Meta webhook setup |
 | `WHATSAPP_TOKEN` | Meta Cloud API access token (live sending only) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Meta phone number ID (live sending only) |
-| `MAISHAGO_LLM_API_KEY` | Optional; enables LLM rephrasing (OpenAI-compatible) |
+| `GEMINI_API_KEY` | Optional; enables Gemini rephrasing. Free key from Google AI Studio — add it in Render env, never commit it |
+| `GEMINI_MODEL` | Optional; default `gemini-2.5-flash` |
+| `MAISHAGO_LLM_API_KEY` | Optional alternative; any OpenAI-compatible provider |
 | `MAISHAGO_LLM_MODEL` / `MAISHAGO_LLM_BASE_URL` | Optional LLM model/endpoint |
 | `MAISHAGO_PAYMENT_PROVIDER` | `auto` (default: Paystack if key set, else mock) / `mock` / `paystack` |
 | `PAYSTACK_SECRET_KEY` | Paystack secret key (test or live); enables real DVAs |

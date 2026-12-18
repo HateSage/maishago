@@ -218,7 +218,18 @@ class Session:
             self.state_history.append(state.value)
 
     def _say(self, text: str, **kw) -> Reply:
-        text = self.phrasing.phrase(text, self.language)
+        context = {
+            "state": self.state.value,
+            "product": self.product_label or None,
+            "quantity": self.quantity,
+            "current_price": self.current_offer,
+            "agreed_price": self.agreed_price,
+            "recent": self.history[-6:],
+        }
+        try:
+            text = self.phrasing.phrase(text, self.language, context)
+        except TypeError:
+            text = self.phrasing.phrase(text, self.language)
         self.history.append({"role": "maishago", "text": text})
         kw.setdefault("virtual_account",
                       self.virtual_account.to_dict()
@@ -268,7 +279,7 @@ class Session:
         lang = self.language
 
         if self.state in (State.AWAITING_PAYMENT, State.FLAGGED):
-            return self._handle_alert(text)
+            return self._handle_post_deal(text)
         if self.state == State.DONE:
             product = self._find_product(text)
             if product is None:
@@ -381,6 +392,43 @@ class Session:
             self.virtual_account.account_name,
             self.virtual_account.account_number,
             self.reference))
+
+    _ALERT_RE = re.compile(
+        r"(credit alert|debit alert|\balert\b|received from|ref\s*:|"
+        r"transfer (?:successful|received)|bank transfer|via \w*bank|"
+        r"account credited|payment successful)", re.I)
+    _CANCEL_RE = re.compile(
+        r"\b(cancel|renegotiate|change (?:the )?price|reduce am|"
+        r"too much|last price)\b", re.I)
+
+    def _reopen_haggle(self) -> None:
+        """Cancel the unpaid deal/VA and return to haggling."""
+        if self.virtual_account is not None:
+            self.virtual_account.status = "cancelled"
+        self.current_offer = self.agreed_price or self.current_offer
+        self.agreed_price = None
+        self.reference = None
+        self.virtual_account = None
+        self.final_offer_made = False
+        self._set_state(State.HAGGLING)
+
+    def _handle_post_deal(self, text: str) -> Reply:
+        # Only alert-looking messages are checked as alerts.  A plain new
+        # offer before payment reopens the haggle (old VA cancelled);
+        # anything else gets a clear pay-exact-or-cancel reply.
+        if self._ALERT_RE.search(text):
+            return self._handle_alert(text)
+        offer = parse_offer(text, context_price=self.agreed_price)
+        if offer is not None and offer != self.agreed_price:
+            self._reopen_haggle()
+            return self._handle_offer(offer)
+        if self._CANCEL_RE.search(text):
+            agreed = self.agreed_price
+            self._reopen_haggle()
+            return self._say(self.templates.prompt_offer(
+                self.language, self.product_label, agreed))
+        return self._say(self.templates.deal_pending(
+            self.language, self.agreed_price))
 
     def _handle_alert(self, text: str) -> Reply:
         verdict = self.alert_checker.check(

@@ -1,0 +1,88 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from maishago.engine import Session, State
+from maishago.llm import GeminiPhrasing, RuleBasedPhrasing, get_phrasing_provider
+
+
+def gemini_reply(text):
+    return {"candidates": [{"content": {"parts": [{"text": text}]}}]}
+
+
+class GeminiPhrasingTests(unittest.TestCase):
+    def test_preserves_numbers(self):
+        seen = {}
+        def transport(url, headers, payload, timeout):
+            seen.update(url=url, headers=headers, payload=payload)
+            return gemini_reply("Good news — ₦42,000 works for the sneakers!")
+        g = GeminiPhrasing("test-key", transport=transport)
+        out = g.phrase("Let's do ₦42,000.", "english",
+                       {"state": "haggling", "recent": []})
+        self.assertIn("₦42,000", out)
+        self.assertIn("gemini-2.5-flash", seen["url"])
+        self.assertEqual(seen["headers"]["x-goog-api-key"], "test-key")
+
+    def test_number_change_falls_back(self):
+        g = GeminiPhrasing("k", transport=lambda *a: gemini_reply("Only ₦10,000!"))
+        original = "Pay exactly ₦39,500 into account 9070618123, ref MS-ABC123."
+        self.assertEqual(g.phrase(original, "english"), original)
+
+    def test_timeout_falls_back(self):
+        def boom(*a):
+            raise TimeoutError()
+        g = GeminiPhrasing("k", transport=boom)
+        self.assertEqual(g.phrase("Hello ₦45,000", "english"), "Hello ₦45,000")
+
+    def test_provider_selection(self):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "x"}, clear=False):
+            self.assertEqual(get_phrasing_provider().name, "gemini")
+        with patch.dict(os.environ, {}, clear=True):
+            self.assertIsInstance(get_phrasing_provider(), RuleBasedPhrasing)
+
+
+class PostDealTests(unittest.TestCase):
+    def agreed_session(self):
+        s = Session(expected_sender="Chinedu Okafor")
+        s.handle("How much are the sneakers?")
+        s.handle("I will pay 45000")
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertEqual(s.agreed_price, 45000)
+        return s
+
+    def test_new_offer_reopens_haggle_not_alert(self):
+        s = self.agreed_session()
+        old_va = s.virtual_account
+        r = s.handle("I go pay 44k")
+        self.assertNotIn("Alert", r.text)
+        self.assertNotIn("doesn't match", r.text)
+        # 44k is within tolerance of 45k: re-agreed with a fresh VA
+        self.assertEqual(s.agreed_price, 44000)
+        self.assertEqual(old_va.status, "cancelled")
+        self.assertIsNot(s.virtual_account, old_va)
+        self.assertEqual(s.virtual_account.amount, 44000)
+
+    def test_low_offer_counters_respecting_floor(self):
+        s = self.agreed_session()
+        r = s.handle("I can pay 30k")
+        self.assertEqual(s.state, State.HAGGLING)
+        self.assertIsNone(s.agreed_price)
+        self.assertGreaterEqual(r.price, 38000)
+
+    def test_plain_message_gets_pay_or_cancel(self):
+        s = self.agreed_session()
+        r = s.handle("okay thanks")
+        self.assertIn("already agreed ₦45,000", r.text)
+        self.assertIn("cancel", r.text)
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+
+    def test_alert_still_checked_as_alert(self):
+        s = self.agreed_session()
+        r = s.handle("Credit Alert: ₦9,500 received from EMEKA FRAUD "
+                     "via GTBank. Ref: FTFAKE1")
+        self.assertEqual(s.state, State.FLAGGED)
+        self.assertIn("doesn't match", r.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

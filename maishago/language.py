@@ -216,6 +216,16 @@ class Templates:
             "yoruba": f"Mi o ni yen ninu ile itaja. Eyi ni ohun ti o wa:\n{catalogue_lines}",
         }[lang]
 
+    def deal_pending(self, lang: str, price: int) -> str:
+        p = money(price)
+        return {
+            "pidgin": f"Deal don already agree for {p}. Pay exactly {p} enter the virtual account, or talk 'cancel' make we renegotiate.",
+            "english": f"We already agreed {p}. Please pay exactly {p} into the virtual account, or say 'cancel' to renegotiate.",
+            "hausa": f"Mun riga mun yarda {p}. Ka biya daidai {p} zuwa asusun, ko ka ce 'cancel' mu sake tattaunawa.",
+            "igbo": f"Anyi ekwenyela {p}. Biko kwuo kpamkpam {p} n'akaunt ahu, ma obu kwuo 'cancel' ka anyi kparita uka ozo.",
+            "yoruba": f"A ti gba {p}. Jowo san gangan {p} si akanti naa, tabi so 'cancel' ki a tun se idunadura.",
+        }[lang]
+
     def done(self, lang: str) -> str:
         return {
             "pidgin": "That order don complete. If you wan buy another thing, just tell me.",
