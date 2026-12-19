@@ -90,9 +90,12 @@ class QuantityTests(unittest.TestCase):
             self.assertGreaterEqual(r.price, 140000)
         self.assertIsNone(s.agreed_price)
         r = s.handle("Okay, I will pay 145k")
-        # within tolerance/final-offer rules or counter above floor; never < floor
-        if s.agreed_price is not None:
-            self.assertGreaterEqual(s.agreed_price, 140000)
+        # 145k is above the 140k quantity floor: accepted immediately.
+        # Counters had already reached the 140k floor, so the deal
+        # closes at the seller's lower price, never above the offer.
+        self.assertEqual(s.agreed_price, 140000)
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertEqual(s.virtual_account.amount, 140000)
 
     def test_quantity_change_requotes(self):
         s = Session()
@@ -110,7 +113,7 @@ class NegotiationTests(unittest.TestCase):
         r = s.handle("How much be the sneakers?")
         self.assertEqual((r.state, r.price), (State.QUOTE, 45000))
         prices = []
-        for offer in ("I get 30k abeg", "35k na my last", "Make we do 38k"):
+        for offer in ("I get 30k abeg", "35k na my last", "Make we do 37k"):
             prices.append(s.handle(offer).price)
         self.assertEqual(prices, [42000, 41000, 40500])
 
@@ -118,7 +121,8 @@ class NegotiationTests(unittest.TestCase):
         s = self.session()
         s.handle("How much be the sneakers?")
         prices = [45000]
-        for offer in ("30k", "35k", "38k", "39k"):
+        # All below the 38k floor, so each gets a shrinking counter.
+        for offer in ("30k", "35k", "36k", "37k"):
             r = s.handle(offer)
             if r.price and r.price != prices[-1]:
                 prices.append(r.price)
@@ -145,14 +149,55 @@ class NegotiationTests(unittest.TestCase):
         s.handle("How much be the sneakers?")
         s.handle("I get 30k abeg")
         r = s.handle("Oya 39,500, I go pay now")
-        # 39,500 is within 1,000 of the 42,000 counter? No: gap is 2,500,
-        # so seller counters instead. Then buyer accepts the counter.
-        if s.agreed_price is None:
-            r = s.handle("Deal, send account")
+        # 39,500 is above the 38,000 floor: accepted immediately at the
+        # buyer's price, no counter above it, straight to payment.
         self.assertEqual(s.state, State.AWAITING_PAYMENT)
-        self.assertGreaterEqual(s.agreed_price, 38000)
+        self.assertEqual(s.agreed_price, 39500)
+        self.assertEqual(r.virtual_account["amount"], 39500)
         self.assertIn("agreed", s.state_history)
         self.assertTrue(s.reference.startswith("MS-"))
+
+    def test_offer_equal_to_floor_accepted_immediately(self):
+        s = self.session()
+        s.handle("How much are the sneakers?")
+        r = s.handle("I can pay 38k")
+        self.assertEqual(s.agreed_price, 38000)
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertEqual(r.virtual_account["amount"], 38000)
+
+    def test_offer_above_floor_below_asking_accepted_at_offer(self):
+        s = self.session()
+        s.handle("How much are the sneakers?")
+        s.handle("I can pay 30k")  # below floor: counter 42,000
+        r = s.handle("Okay, 40k")
+        # Above floor, below asking and below the counter: the buyer's
+        # price wins, MaiShago does not counter above it.
+        self.assertEqual(s.agreed_price, 40000)
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertEqual(r.virtual_account["amount"], 40000)
+
+    def test_offer_below_floor_countered_never_below_floor(self):
+        s = self.session()
+        s.handle("How much are the sneakers?")
+        r = s.handle("I can pay 37,500")
+        self.assertIsNone(s.agreed_price)
+        self.assertEqual(s.state, State.HAGGLING)
+        self.assertGreaterEqual(r.price, 38000)
+        self.assertIsNone(s.virtual_account)
+
+    def test_first_message_product_and_offer_at_floor(self):
+        s = self.session()
+        r = s.handle("Abeg, I fit pay 38k for the sneakers")
+        self.assertEqual(s.agreed_price, 38000)
+        self.assertEqual(s.state, State.AWAITING_PAYMENT)
+        self.assertEqual(r.virtual_account["amount"], 38000)
+
+    def test_first_message_product_and_below_floor_offer_counters(self):
+        s = self.session()
+        r = s.handle("I fit pay 30k for the sneakers")
+        self.assertIsNone(s.agreed_price)
+        self.assertEqual(s.state, State.HAGGLING)
+        self.assertGreaterEqual(r.price, 38000)
 
     def test_buyer_meets_price(self):
         s = self.session()

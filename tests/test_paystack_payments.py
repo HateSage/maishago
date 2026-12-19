@@ -177,7 +177,7 @@ class ApiPaystackWebhookTests(unittest.TestCase):
                              ["payment_provider"], "paystack")
             va = None
             for msg in ("How much be the sneakers?", "I get 30k abeg",
-                        "35k na my last", "Make we do 38k",
+                        "35k na my last", "Make we do 37k",
                         "Oya 39,500, I go pay now"):
                 r = client.post("/api/chat", json={
                     "buyer_id": "buyer-ps", "message": msg,

@@ -451,7 +451,7 @@ class Store:
             # English (default), sneakers: full haggle -> VA -> wrong flagged -> exact verified
             ("demo-monitor-chinedu", "Chinedu Okafor",
              ["How much are the sneakers?", "I can pay 30k",
-              "35k is my last price", "Let's do 38k",
+              "35k is my last price", "Let's do 37k",
               "Okay, 39,500. I will pay now"], [9500, None]),
             # Hausa, ankara: mid-haggle
             ("demo-monitor-aisha", "Aisha Bello",
@@ -459,16 +459,16 @@ class Store:
             # Yoruba, earbuds: agreed, VA issued, wrong amount flagged
             ("demo-monitor-tunde", "Tunde Adeyemi",
              ["E ku ise, mo fe earbuds, elo ni?", "Mo ni 15000 naira nikan",
-              "E jo, 20000 naira, mo gba", "21000 naira, e jo",
+              "E jo, 18000 naira, mo gba", "18500 naira, e jo",
               "21500 naira, mo gba"], [5000]),
             # Igbo, phone case: agreed, awaiting payment
             ("demo-monitor-ngozi", "Ngozi Eze",
              ["Ndeewo, achoro m phone case, ego ole?",
-              "Aga m akwuo 4000 naira", "5000 naira, aga m akwuo ugbu a"], []),
+              "Aga m akwuo 3000 naira", "5000 naira, aga m akwuo ugbu a"], []),
             # English, ankara: verified sale today via alert text
             ("demo-monitor-sarah", "Sarah Johnson",
              ["Hello, how much is the ankara fabric?",
-              "I can pay 15000", "Okay I accept, I will pay now",
+              "I can pay 13000", "Okay I accept, I will pay now",
               f"Credit Alert: ₦17,500.00 received from SARAH JOHNSON via "
               f"GTBank on {stamp}. Ref: FTDEMO{int(datetime.now().timestamp())}"],
              []),

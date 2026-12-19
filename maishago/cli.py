@@ -19,7 +19,7 @@ def demo_script(now: datetime | None = None) -> list[str]:
         "How much are the sneakers?",
         "I can pay 30k",
         "35k is my last price",
-        "Let's do 38k",
+        "Let's do 37k",
         "Okay, 39,500. I will pay now",
         # Fake alert: edited amount + wrong sender.
         (f"Credit Alert: \u20a69,500.00 received from EMEKA FRAUD via "

@@ -30,7 +30,9 @@ class MonitorTests(unittest.TestCase):
         summary = data["summary"]
         self.assertEqual(summary["conversations"], 6)
         self.assertEqual(summary["sales_today_count"], 2)
-        self.assertEqual(summary["sales_today_total"], 39500 + 17500)
+        # Chinedu agreed 39,500; Sarah agreed the 17,000 counter and
+        # her 17,500 alert verified as an overpayment.
+        self.assertEqual(summary["sales_today_total"], 39500 + 17000)
         self.assertGreaterEqual(summary["active_haggles"], 3)
         self.assertGreaterEqual(summary["flagged_blocked"], 2)
         self.assertEqual(summary["awaiting_payment"], 1)

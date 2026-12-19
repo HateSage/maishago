@@ -13,7 +13,7 @@ from maishago.payments import MockVirtualAccountProvider
 def agreed_session():
     s = Session(expected_sender="Chinedu Okafor")
     for msg in ("How much be the sneakers?", "I get 30k abeg",
-                "35k na my last", "Make we do 38k",
+                "35k na my last", "Make we do 37k",
                 "Oya 39,500, I go pay now"):
         s.handle(msg)
     assert s.state == State.AWAITING_PAYMENT, s.state
@@ -134,7 +134,7 @@ class ApiVirtualAccountTests(unittest.TestCase):
                 "buyer_id": buyer, "message": msg,
                 "expected_sender": "Chinedu Okafor"}).json()
         for msg in ("How much be the sneakers?", "I get 30k abeg",
-                    "35k na my last", "Make we do 38k"):
+                    "35k na my last", "Make we do 37k"):
             chat(msg)
         return chat("Oya 39,500, I go pay now")
 
@@ -252,7 +252,7 @@ class OverpaymentTests(unittest.TestCase):
                 db_path=os.path.join(tmp.name, "test.db")))
             buyer = "buyer-overpay"
             for msg in ("How much be the sneakers?", "I get 30k abeg",
-                        "35k na my last", "Make we do 38k",
+                        "35k na my last", "Make we do 37k",
                         "Oya 39,500, I go pay now"):
                 client.post("/api/chat", json={
                     "buyer_id": buyer, "message": msg,

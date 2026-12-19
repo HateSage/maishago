@@ -62,7 +62,7 @@ with zero dependencies — the demo and core tests run on a bare Python 3.10+.
 
 1. Buyer: *"How much be the sneakers?"* → MaiShago quotes **₦45,000**.
 2. Buyer: *"I get 30k abeg"* → counters **₦42,000** (floor is a secret ₦38,000).
-3. *"35k na my last"* → **₦41,000**. *"Make we do 38k"* → **₦40,500**.
+3. *"35k na my last"* → **₦41,000**. *"Make we do 37k"* → **₦40,500** (any offer at or above the ₦38,000 floor is accepted immediately and goes straight to payment).
 4. *"Oya 39,500, I go pay now"* → **Deal at ₦39,500**, one-time virtual
    account (exact amount) + reference sent. In `demo-va`, a ₦9,500 transfer
    is ⚠️ flagged by the mock provider webhook and the exact ₦39,500

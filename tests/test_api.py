@@ -44,7 +44,7 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(chat("How much be the sneakers?")["price"], 45000)
         self.assertEqual(chat("I get 30k abeg")["price"], 42000)
         chat("35k na my last")
-        chat("Make we do 38k")
+        chat("Make we do 37k")
         agreed = chat("Oya 39,500, I go pay now")
         self.assertEqual(agreed["agreed_price"], 39500)
         self.assertEqual(agreed["state"], "awaiting_payment")

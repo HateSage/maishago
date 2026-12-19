@@ -179,7 +179,7 @@ LANDING_HTML = """<!DOCTYPE html>
 </div>
 <div class="steps">
  <div class="tile"><h2>1. Buyer haggles</h2><p>English by default. Pidgin, Hausa, Yoruba and Igbo when the buyer writes that way.</p></div>
- <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time virtual account for the agreed amount.</p></div>
+ <div class="tile"><h2>2. Floor held in code</h2><p>Below your floor, concessions shrink each round and never cross it. An offer at or above your floor is accepted at once and the buyer gets a one time virtual account for the agreed amount.</p></div>
  <div class="tile"><h2>3. Verified, then release</h2><p>Underpayment or a fake alert gets flagged and goods stay put. Overpayment verifies and the excess is flagged for refund. Stock drops only after verified payment.</p></div>
 </div>
 <h2 class="sec">In the shop now</h2>

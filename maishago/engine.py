@@ -1,8 +1,11 @@
 """MaiShago negotiation engine -- pure Python, no external dependencies.
 
-All price decisions live here, in code: the floor price is a hard bound,
-concessions shrink each round, and after ``max_rounds`` the seller makes a
-final offer.  Language templates / an optional LLM only phrase the result.
+All price decisions live here, in code: the floor price is a hard bound.
+Any buyer offer at or above the floor is accepted immediately at that
+offer and proceeds to payment; below-floor offers get shrinking counters
+that never go below the floor, and after ``max_rounds`` the seller makes
+a final offer.  Language templates / an optional LLM only phrase the
+result.
 """
 from __future__ import annotations
 
@@ -292,7 +295,10 @@ class Session:
             if product is None:
                 return self._say(self.templates.done(lang))
             self._reset_for_new_product()
-            return self._quote(product, parse_quantity(text, product) or 1)
+            qty = parse_quantity(text, product) or 1
+            return self._quote(
+                product, qty,
+                offer=parse_offer(text, product.asking_price * qty))
         if (_WALK_AWAY_RE.search(text) and self.product is not None
                 and parse_offer(text, self.current_offer) is None):
             self._set_state(State.WALKED_AWAY)
@@ -301,7 +307,10 @@ class Session:
         if self.state in (State.GREETING, State.WALKED_AWAY):
             product = self._find_product(text)
             if product is not None:
-                return self._quote(product, parse_quantity(text, product) or 1)
+                qty = parse_quantity(text, product) or 1
+                return self._quote(
+                    product, qty,
+                    offer=parse_offer(text, product.asking_price * qty))
             if _GREETING_RE.search(text) or self.state == State.GREETING:
                 self._set_state(State.GREETING)
                 return self._say(self.templates.greeting(
@@ -312,11 +321,18 @@ class Session:
         # QUOTE / HAGGLING
         product = self._find_product(text)
         if product is not None and product is not self.product:
-            return self._quote(product, parse_quantity(text, product) or 1)
+            qty = parse_quantity(text, product) or 1
+            return self._quote(
+                product, qty,
+                offer=parse_offer(text, product.asking_price * qty))
         qty = parse_quantity(text, self.product)
-        if qty is not None and qty != self.quantity and parse_offer(
-                text, context_price=self.current_offer) is None:
-            return self._quote(self.product, qty)  # quantity change: requote total
+        if qty is not None and qty != self.quantity:
+            # Quantity change: requote total, then judge any offer in the
+            # same message against the new quantity's floor.
+            return self._quote(
+                self.product, qty,
+                offer=parse_offer(
+                    text, self.product.asking_price * qty))
         offer = parse_offer(text, context_price=self.current_offer)
         if offer is None:
             if _ACCEPT_RE.search(text):
@@ -336,7 +352,8 @@ class Session:
         self.reference = None
         self.virtual_account = None
 
-    def _quote(self, product: Product, quantity: int = 1) -> Reply:
+    def _quote(self, product: Product, quantity: int = 1,
+               offer: int | None = None) -> Reply:
         if product.stock <= 0:
             self._reset_for_new_product()
             self._set_state(State.GREETING)
@@ -348,6 +365,11 @@ class Session:
         self.quantity = min(wanted, product.stock)
         self.current_offer = self.asking_total
         self._set_state(State.QUOTE)
+        if offer is not None:
+            # Product and offer in one message ("sneakers, I fit pay
+            # 38k"): judge the offer straight away instead of quoting
+            # past it.
+            return self._handle_offer(offer)
         text = self.templates.quote(
             self.language, product.name, self.current_offer,
             quantity=self.quantity, unit_price=product.asking_price)
@@ -362,12 +384,10 @@ class Session:
         # Buyer meets (or beats) the seller's price: agree at seller price.
         if offer >= self.current_offer:
             return self._agree(self.current_offer)
-        # Close enough and at/above floor: accept the buyer's offer.
-        if offer >= floor and offer >= self.current_offer - 1000 * self.quantity:
-            return self._agree(offer)
-        # After a final offer, any at/above-floor offer closes the deal;
-        # below-floor offers never do.
-        if self.final_offer_made and offer >= floor:
+        # Any offer at or above the floor is within scope: accept it
+        # immediately at the buyer's price and proceed to payment.
+        # Never counter above an offer the seller would accept.
+        if offer >= floor:
             return self._agree(offer)
 
         self.rounds += 1
