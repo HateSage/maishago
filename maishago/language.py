@@ -110,77 +110,69 @@ class Templates:
         if quantity > 1 and unit_price is not None:
             u = money(unit_price)
             return {
-                "pidgin": f"{quantity} x {product} na {u} each, total na {p}. How much you fit pay for all?",
-                "english": f"{quantity} x {product} at {u} each, that is {p} total. What can you pay for all of them?",
-                "hausa": f"{quantity} x {product}, kowanne {u}, jimilla {p}. Nawa za ka iya biya duka?",
-                "igbo": f"{quantity} x {product}, nke obula {u}, ngukota {p}. Ego ole ka i nwere ike ikwu maka ha niile?",
-                "yoruba": f"{quantity} x {product}, okan {u}, apapo {p}. Elo ni o le san fun gbogbo won?",
+                "pidgin": f"{quantity} x {product} na {u} each, total {p}, how much you fit pay?",
+                "english": f"{quantity} x {product} at {u} each is {p} total, what can you pay?",
+                "hausa": f"{quantity} x {product}, kowanne {u}, jimilla {p}, nawa za ka biya?",
+                "igbo": f"{quantity} x {product}, nke obula {u}, ngukota {p}, ego ole ka i ga-akwu?",
+                "yoruba": f"{quantity} x {product}, okan {u}, apapo {p}, elo ni o le san?",
             }[lang]
         return {
             "pidgin": self._pick(price, [
-                f"The {product} na {p}. Na correct quality be this. How much you fit pay?",
-                f"For the {product}, na {p} be the price. Talk wetin you fit do, make we reason am.",
-                f"{product} dey here, na {p}. If that one heavy small, tell me your own price."]),
+                f"The {product} na {p}, how much you fit pay?",
+                f"For {product}, na {p}, wetin you fit do?",
+                f"{product} na {p}, talk your price."]),
             "english": self._pick(price, [
-                f"The {product} is {p}. It's good quality. What can you pay?",
-                f"For the {product}, the price is {p}. Tell me what works for you and we can talk.",
-                f"The {product} goes for {p}. If that is a stretch, make me an offer."]),
-            "hausa": f"{product} din {p} ne. Kaya ne mai kyau. Nawa za ka iya biya?",
-            "igbo": f"{product} bu {p}. O bu ezigbo ngwa ahia. Ego ole ka i nwere ike ikwu?",
-            "yoruba": f"{product} naa je {p}. Ohun to dara ni. Elo ni o le san?",
+                f"The {product} is {p}, what can you pay?",
+                f"The {product} is {p}, make me an offer.",
+                f"{product.capitalize()} goes for {p}, what works for you?"]),
+            "hausa": f"{product} din {p} ne, nawa za ka biya?",
+            "igbo": f"{product} bu {p}, ego ole ka i ga-akwu?",
+            "yoruba": f"{product} naa je {p}, elo ni o le san?",
         }[lang]
 
     def counter(self, lang: str, price: int, final: bool = False) -> str:
         p = money(price)
         if final:
             return {
-                "pidgin": self._pick(price, [
-                    f"Oya, my last price na {p}. I no fit go below that one, na final be this.",
-                    f"Make I no lie give you, {p} na my last price. Below that one no go work."]),
-                "english": self._pick(price, [
-                    f"My final price is {p}. I can't go below that.",
-                    f"I will be honest with you, {p} is my last price. I cannot go lower than that."]),
-                "hausa": f"Farashina na karshe shi ne {p}. Ba zan iya sauka kasa da haka ba.",
-                "igbo": f"Onu ahia ikpeazu m bu {p}. Enweghi m ike ibelata ya karia nke a.",
-                "yoruba": f"Iye ti o keyin mi ni {p}. Mi o le lo ni isale yen.",
+                "pidgin": f"My last price na {p}, I no fit go below am.",
+                "english": f"My last price is {p}, I cannot go below that.",
+                "hausa": f"Farashina na karshe {p} ne, ba zan sauka kasa ba.",
+                "igbo": f"Onu ikpeazu m bu {p}, enweghi m ike ibelata ya.",
+                "yoruba": f"Iye keyin mi ni {p}, mi o le lo ni isale yen.",
             }[lang]
         return {
             "pidgin": self._pick(price, [
-                f"Ah, that one small o. Make we do {p}, you go enjoy am well well.",
-                f"I hear you, but e never reach. Come up small make we meet for {p}.",
-                f"No be say I no wan sell, your price just too low. {p} go work for both of us.",
-                f"Abeg add something on top. If you fit do {p}, we don settle be that."]),
+                f"That one small, make we do {p}.",
+                f"I hear you, come up small to {p}.",
+                f"Your price too low, {p} go work.",
+                f"Add something, {p} and we settle."]),
             "english": self._pick(price, [
-                f"That's a bit low. Let's do {p}, it is worth it.",
-                f"I hear you, but that is not quite there yet. Can we meet at {p}?",
-                f"I want to sell it to you, your offer is just a bit low. {p} works for both of us.",
+                f"That's a bit low, let us do {p}.",
+                f"I hear you, can we meet at {p}?",
+                f"Your offer is a bit low, {p} works for both of us.",
                 f"Come up a little and we have a deal at {p}."]),
             "hausa": self._pick(price, [
-                f"Ai wannan kadan ne. Mu yi {p}, za ka ji dadinsa.",
-                f"Na ji ka, amma bai kai ba tukuna. Mu hadu a {p}?",
-                f"Ina son sayar maka, amma farashinka ya yi kasa. {p} zai yi mana duka."]),
+                f"Wannan kadan ne, mu yi {p}.",
+                f"Na ji ka, mu hadu a {p}?",
+                f"Farashinka ya yi kasa, {p} zai yi mana."]),
             "igbo": self._pick(price, [
-                f"Nke ahu di ntakiri. Ka anyi mee {p}, o ga-amasi gi nke oma.",
-                f"Anurum gi, mana o erubeghi. Ka anyi zuko na {p}?",
-                f"Achorom ire gi ya, onu gi di ntakiri. {p} ga-adiri anyi abuo mma."]),
+                f"Nke ahu di ntakiri, ka anyi mee {p}.",
+                f"Anurum gi, ka anyi zuko na {p}?",
+                f"Onu gi di ntakiri, {p} ga-adiri anyi mma."]),
             "yoruba": self._pick(price, [
-                f"Ah, yen kere die. Je ka se {p}, o ma gbadun re.",
-                f"Mo gbo e, sugbon ko ti to. Je ka pade ni {p}?",
-                f"Mo fe ta fun e, iye re kere die. {p} ma dara fun awa mejeeji."]),
+                f"Yen kere die, je ka se {p}.",
+                f"Mo gbo e, je ka pade ni {p}?",
+                f"Iye re kere die, {p} ma dara fun wa."]),
         }[lang]
 
     def prompt_offer(self, lang: str, product: str, price: int) -> str:
         p = money(price)
         return {
-            "pidgin": self._pick(price, [
-                f"The {product} still dey for {p}. How much you fit pay? Talk your price make we settle.",
-                f"We still dey on top the {product} matter, na {p} be my price. Wetin be your own?"]),
-            "english": self._pick(price, [
-                f"The {product} is still available at {p}. What price can you pay?",
-                f"We are still on the {product} at {p} from my side. What is your best offer?"]),
-            "hausa": f"{product} din yana nan a {p}. Nawa za ka iya biya?",
-            "igbo": f"{product} ka di na {p}. Ego ole ka i nwere ike ikwu?",
-            "yoruba": f"{product} naa si wa ni {p}. Elo ni o le san?",
+            "pidgin": f"The {product} na {p}, how much you fit pay?",
+            "english": f"The {product} is {p}, what can you pay?",
+            "hausa": f"{product} din {p} ne, nawa za ka biya?",
+            "igbo": f"{product} bu {p}, ego ole ka i ga-akwu?",
+            "yoruba": f"{product} naa je {p}, elo ni o le san?",
         }[lang]
 
     def agreed(self, lang: str, product: str, price: int, bank: str,
@@ -190,119 +182,119 @@ class Templates:
                    f"Account number: {account_number}\n"
                    f"Amount: {p} (exact amount)\nReference: {reference}")
         return {
-            "pidgin": f"Deal! {product} na {p} for you. Pay exactly {p} enter this one-time virtual account. Confirmation go come automatically, no screenshot needed:{details}",
-            "english": f"Deal! The {product} is yours for {p}. Pay exactly {p} into this one-time virtual account. Confirmation comes automatically, no screenshot needed:{details}",
-            "hausa": f"An gama! {product} din naka ne a {p}. Ka biya daidai {p} zuwa wannan asusun na musamman. Tabbatarwa zai zo da kansa, ba sai ka aiko da screenshot ba:{details}",
-            "igbo": f"O zuola! {product} bu nke gi na {p}. Kwuo kpamkpam {p} n'akaunt a. Nkwenye ga-abia n'onwe ya, i choghi izipu foto:{details}",
-            "yoruba": f"O ti pari! {product} naa di tire ni {p}. San gangan {p} si akanti pataki yii. Ijeri yoo wa funrare, ko nilo foto:{details}",
+            "pidgin": f"Deal, {product} na {p}, pay exactly {p} enter this account:{details}",
+            "english": f"Deal, the {product} is yours for {p}, pay exactly {p} into this account:{details}",
+            "hausa": f"An gama, {product} din naka ne a {p}, ka biya daidai {p} zuwa wannan asusun:{details}",
+            "igbo": f"O zuola, {product} bu nke gi na {p}, kwuo kpamkpam {p} n'akaunt a:{details}",
+            "yoruba": f"O ti pari, {product} naa di tire ni {p}, san gangan {p} si akanti yii:{details}",
         }[lang]
 
     def payment_flagged(self, lang: str, reasons: list[str]) -> str:
         joined = "; ".join(reasons)
         return {
-            "pidgin": f"\u26a0\ufe0f Payment no confirm: {joined}. Goods never release. Abeg pay the exact amount enter the virtual account.",
-            "english": f"\u26a0\ufe0f Payment not confirmed: {joined}. The goods won't be released yet. Please pay the exact amount into the virtual account.",
-            "hausa": f"\u26a0\ufe0f Ba a tabbatar da biyan ba: {joined}. Ba za a saki kaya ba tukuna. Ka biya daidai adadin zuwa asusun.",
-            "igbo": f"\u26a0\ufe0f Egosibeghi ugwo: {joined}. Agaghi ahapu ngwa ahia ugbu a. Biko kwuo ego ziri ezi n'akaunt ahu.",
-            "yoruba": f"\u26a0\ufe0f A ko jeri si isanwo: {joined}. A ko ti tu oja sile. Jowo san iye gangan si akanti naa.",
+            "pidgin": f"\u26a0\ufe0f Payment no confirm ({joined}), abeg pay the exact amount.",
+            "english": f"\u26a0\ufe0f Payment not confirmed ({joined}), please pay the exact amount.",
+            "hausa": f"\u26a0\ufe0f Ba a tabbatar da biyan ba ({joined}), ka biya daidai adadin.",
+            "igbo": f"\u26a0\ufe0f Egosibeghi ugwo ({joined}), biko kwuo ego ziri ezi.",
+            "yoruba": f"\u26a0\ufe0f A ko jeri si isanwo ({joined}), jowo san iye gangan.",
         }[lang]
 
     def flagged(self, lang: str, reasons: list[str]) -> str:
         joined = "; ".join(reasons)
         return {
-            "pidgin": f"\u26a0\ufe0f Alert no match: {joined}. I never confirm payment, so goods never release. Abeg check am and send the correct alert.",
-            "english": f"\u26a0\ufe0f That alert doesn't match: {joined}. Payment is not confirmed, so the goods won't be released yet. Please check and send the correct alert.",
-            "hausa": f"\u26a0\ufe0f Alert din bai dace ba: {joined}. Ban tabbatar da biyan ba, don haka ba za a saki kaya ba tukuna. Ka duba ka aiko da alert din da ya dace.",
-            "igbo": f"\u26a0\ufe0f Alert ahu adabaghi: {joined}. Egosibeghi m na ugwo ahu batara, ya mere agaghi ahapu ngwa ahia ugbu a. Biko lelee ya ziputa alert ziri ezi.",
-            "yoruba": f"\u26a0\ufe0f Alert naa ko baamu: {joined}. Mi o ti jeri si isanwo, nitori naa a ko ti tu oja sile. Jowo ye e wo ki o fi alert to to ranse.",
+            "pidgin": f"\u26a0\ufe0f Alert no match ({joined}), abeg send the correct alert.",
+            "english": f"\u26a0\ufe0f That alert doesn't match ({joined}), please send the correct alert.",
+            "hausa": f"\u26a0\ufe0f Alert din bai dace ba ({joined}), ka aiko da alert din da ya dace.",
+            "igbo": f"\u26a0\ufe0f Alert ahu adabaghi ({joined}), biko ziputa alert ziri ezi.",
+            "yoruba": f"\u26a0\ufe0f Alert naa ko baamu ({joined}), jowo fi alert to to ranse.",
         }[lang]
 
     def verified(self, lang: str, amount: int, sender: str,
                  excess: int = 0) -> str:
         p = money(amount)
         who = sender or "you"
-        base = {
-            "pidgin": f"\u2705 Payment confirmed! {p} don enter from {who}. Oga go release your goods now. Thank you!",
-            "english": f"\u2705 Payment confirmed! {p} received from {who}. The seller will release your goods now. Thank you!",
-            "hausa": f"\u2705 An tabbatar da biyan! {p} ya shigo daga {who}. Mai shago zai saki kayanka yanzu. Na gode!",
-            "igbo": f"\u2705 Egosila ugwo! {p} batara site n'aka {who}. Onye na-ere ahia ga-ahapu ngwa gi ugbu a. Daalu!",
-            "yoruba": f"\u2705 A ti jeri si isanwo! {p} ti wole lati odo {who}. Olowo ile itaja yoo tu oja re sile bayii. E seun!",
-        }[lang]
+        extra = ""
         if excess > 0:
             e = money(excess)
-            base += " " + {
-                "pidgin": f"You pay extra {e} join. Seller go refund the extra {e} give you.",
-                "english": f"You paid {e} extra. The seller will refund the excess {e} to you.",
-                "hausa": f"Ka biya karin {e}. Mai shago zai mayar maka da karin {e}.",
-                "igbo": f"I kwuru {e} kariri. Onye na-ere ahia ga-eweghachi gi {e} kariri ahu.",
-                "yoruba": f"O san {e} ju. Olowo ile itaja yoo da {e} to ju pada fun o.",
+            extra = {
+                "pidgin": f", seller go refund your extra {e}",
+                "english": f", the seller will refund your excess {e}",
+                "hausa": f", mai shago zai mayar maka da karin {e}",
+                "igbo": f", onye na-ere ahia ga-eweghachi gi {e} kariri",
+                "yoruba": f", olowo ile itaja yoo da {e} to ju pada",
             }[lang]
-        return base
+        return {
+            "pidgin": f"\u2705 Payment confirmed, {p} don enter from {who}, oga go release your goods{extra}.",
+            "english": f"\u2705 Payment confirmed, {p} received from {who}, the seller will release your goods{extra}.",
+            "hausa": f"\u2705 An tabbatar da biyan, {p} ya shigo daga {who}, mai shago zai saki kayanka{extra}.",
+            "igbo": f"\u2705 Egosila ugwo, {p} batara site n'aka {who}, onye na-ere ahia ga-ahapu ngwa gi{extra}.",
+            "yoruba": f"\u2705 A ti jeri si isanwo, {p} ti wole lati odo {who}, olowo ile itaja yoo tu oja re sile{extra}.",
+        }[lang]
 
     def walk_away(self, lang: str, product: str, price: int) -> str:
         p = money(price)
         return {
-            "pidgin": f"No wahala at all. The {product} still dey here for {p} anytime you ready. Just hail me.",
-            "english": f"No problem at all. The {product} will still be here at {p} whenever you're ready. Just message me.",
-            "hausa": f"Babu matsala. {product} din yana nan a {p} duk lokacin da ka shirya. Ka yi min magana kawai.",
-            "igbo": f"O nweghi nsogbu. {product} ga-adi ebe a na {p} mgbe obula i kwadobere. Zitere m ozi.",
-            "yoruba": f"Ko si wahala. {product} naa si wa nibi ni {p} nigbakugba ti o ba setan. Fi ranse si mi nikan.",
+            "pidgin": f"No wahala, the {product} still dey here for {p} anytime you ready.",
+            "english": f"No problem, the {product} is still here at {p} whenever you are ready.",
+            "hausa": f"Babu matsala, {product} din yana nan a {p} duk lokacin da ka shirya.",
+            "igbo": f"O nweghi nsogbu, {product} ga-adi ebe a na {p} mgbe obula i kwadobere.",
+            "yoruba": f"Ko si wahala, {product} naa si wa nibi ni {p} nigbakugba ti o ba setan.",
         }[lang]
 
     def ask_alert_text(self, lang: str) -> str:
         return {
-            "pidgin": "I no fit read that picture well. Abeg copy the alert text paste am here make I confirm your payment.",
-            "english": "I couldn't read that image clearly. Please paste the alert text here so I can confirm your payment.",
-            "hausa": "Ban iya karanta hoton sosai ba. Ka kwafi rubutun alert din ka manna shi a nan in tabbatar da biyanka.",
-            "igbo": "Enweghi m ike igu foto ahu nke oma. Biko deputa okwu alert ahu tinye ya ebe a ka m gosi ugwo gi.",
-            "yoruba": "Mi o le ka aworan naa daadaa. Jowo daakopa oro alert naa ki o le e mo ibi yii ki n le jeri si isanwo re.",
+            "pidgin": "I no fit read that picture, abeg paste the alert text here.",
+            "english": "I could not read that image, please paste the alert text here.",
+            "hausa": "Ban iya karanta hoton ba, ka manna rubutun alert din a nan.",
+            "igbo": "Enweghi m ike igu foto ahu, biko tinye okwu alert ahu ebe a.",
+            "yoruba": "Mi o le ka aworan naa, jowo le oro alert naa mo ibi yii.",
         }[lang]
 
     def unknown_product(self, lang: str, catalogue_lines: str) -> str:
         return {
-            "pidgin": f"I no get that one for shop. Na wetin dey be this:\n{catalogue_lines}",
-            "english": f"I don't have that in the shop. Here's what's available:\n{catalogue_lines}",
-            "hausa": f"Ban da wannan a shagon. Ga abin da ake da shi:\n{catalogue_lines}",
-            "igbo": f"Enweghi m nke ahu n'ulo ahia. Nke a bu ihe di:\n{catalogue_lines}",
-            "yoruba": f"Mi o ni yen ninu ile itaja. Eyi ni ohun ti o wa:\n{catalogue_lines}",
+            "pidgin": f"I no get that one, na wetin dey be this:\n{catalogue_lines}",
+            "english": f"I do not have that, here is what is available:\n{catalogue_lines}",
+            "hausa": f"Ban da wannan, ga abin da ake da shi:\n{catalogue_lines}",
+            "igbo": f"Enweghi m nke ahu, nke a bu ihe di:\n{catalogue_lines}",
+            "yoruba": f"Mi o ni yen, eyi ni ohun ti o wa:\n{catalogue_lines}",
         }[lang]
 
     def out_of_stock(self, lang: str, product: str,
                      catalogue_lines: str) -> str:
         return {
-            "pidgin": f"Sorry, {product} don finish for shop, e no dey stock now. Na wetin dey available be this:\n{catalogue_lines}",
-            "english": f"Sorry, {product} is out of stock right now. Here is what is available:\n{catalogue_lines}",
-            "hausa": f"Yi hakuri, {product} ya kare, babu shi a stock yanzu. Ga abin da ake da shi:\n{catalogue_lines}",
-            "igbo": f"Ndo, {product} agwula, o dighi na stock ugbu a. Nke a bu ihe di:\n{catalogue_lines}",
-            "yoruba": f"E ma binu, {product} ti tan, ko si ni stock bayi. Eyi ni ohun ti o wa:\n{catalogue_lines}",
+            "pidgin": f"Sorry, {product} don finish, na wetin dey available be this:\n{catalogue_lines}",
+            "english": f"Sorry, {product} is out of stock, here is what is available:\n{catalogue_lines}",
+            "hausa": f"Yi hakuri, {product} ya kare, ga abin da ake da shi:\n{catalogue_lines}",
+            "igbo": f"Ndo, {product} agwula, nke a bu ihe di:\n{catalogue_lines}",
+            "yoruba": f"E ma binu, {product} ti tan, eyi ni ohun ti o wa:\n{catalogue_lines}",
         }[lang]
 
     def only_left(self, lang: str, stock: int) -> str:
         return {
-            "pidgin": f" Na only {stock} remain for stock, so na that quantity I fit sell you.",
-            "english": f" Only {stock} left in stock, so that is the most I can sell you.",
-            "hausa": f" Guda {stock} kawai ya rage a stock, shi ne mafi yawan da zan iya sayar maka.",
-            "igbo": f" Naanị {stock} fọdụrụ na stock, nke ahụ bụ ihe kacha m nwere ike ire gị.",
-            "yoruba": f" {stock} pere ni o ku ni stock, iyẹn ni pupo ti mo le ta fun ọ.",
+            "pidgin": f" Na only {stock} remain.",
+            "english": f" Only {stock} left.",
+            "hausa": f" Guda {stock} kawai ya rage.",
+            "igbo": f" Naanị {stock} fọdụrụ.",
+            "yoruba": f" {stock} pere ni o ku.",
         }[lang]
 
     def deal_pending(self, lang: str, price: int) -> str:
         p = money(price)
         return {
-            "pidgin": f"Deal don already agree for {p}. Pay exactly {p} enter the virtual account, or talk 'cancel' make we renegotiate.",
-            "english": f"We already agreed {p}. Please pay exactly {p} into the virtual account, or say 'cancel' to renegotiate.",
-            "hausa": f"Mun riga mun yarda {p}. Ka biya daidai {p} zuwa asusun, ko ka ce 'cancel' mu sake tattaunawa.",
-            "igbo": f"Anyi ekwenyela {p}. Biko kwuo kpamkpam {p} n'akaunt ahu, ma obu kwuo 'cancel' ka anyi kparita uka ozo.",
-            "yoruba": f"A ti gba {p}. Jowo san gangan {p} si akanti naa, tabi so 'cancel' ki a tun se idunadura.",
+            "pidgin": f"We don agree {p}, abeg pay exactly {p} enter the account.",
+            "english": f"We already agreed {p}, please pay exactly {p} or say cancel.",
+            "hausa": f"Mun yarda {p}, ka biya daidai {p} zuwa asusun.",
+            "igbo": f"Anyi ekwenyela {p}, biko kwuo kpamkpam {p} n'akaunt ahu.",
+            "yoruba": f"A ti gba {p}, jowo san gangan {p} si akanti naa.",
         }[lang]
 
     def done(self, lang: str) -> str:
         return {
-            "pidgin": "That order don complete. If you wan buy another thing, just tell me.",
-            "english": "That order is complete. If you'd like to buy something else, just tell me.",
-            "hausa": "Wannan odar ta cika. Idan kana son sayen wani abu, ka fada min kawai.",
-            "igbo": "Iwu ahu ezuola. O buru na i choro izu ihe ozo, gwa m.",
-            "yoruba": "Oda yen ti pari. Ti o ba fe ra ohun miiran, so fun mi nikan.",
+            "pidgin": "That order don complete, tell me if you wan buy another thing.",
+            "english": "That order is complete, tell me if you want something else.",
+            "hausa": "Wannan odar ta cika, ka fada min idan kana son wani abu.",
+            "igbo": "Iwu ahu ezuola, gwa m o buru na i choro ihe ozo.",
+            "yoruba": "Oda yen ti pari, so fun mi ti o ba fe ohun miiran.",
         }[lang]
 
 

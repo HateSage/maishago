@@ -43,10 +43,14 @@ class ProductAndChatWindowTests(unittest.TestCase):
         self.assertNotIn('target="_blank"', chat.text)
         self.assertNotIn("showOptions", chat.text)
         self.assertNotIn('className="options"', chat.text)
-        for needle in ("productListText", "haggleText",
+        for needle in ("productListText",
                        "paymentText", "pay agreed amount",
                        'id="msg"'):  # manual typing stays
             self.assertIn(needle, chat.text)
+        # No examples and no duplicate price bubble after a quote.
+        self.assertNotIn("for example", chat.text)
+        self.assertNotIn("haggleText", chat.text)
+        self.assertNotIn("doneText", chat.text)
         self.assertNotIn("Floor held", chat.text)  # no landing tiles
         self.assertNotIn("---", chat.text)
 

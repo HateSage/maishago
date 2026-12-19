@@ -36,9 +36,9 @@ DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 _SYSTEM = (
     "You are MaiShago, a friendly Nigerian shop assistant chatting on "
     "WhatsApp. Rephrase the given reply so it sounds like a real person "
-    "texting, in {lang} only. Acknowledge what the buyer just said when "
-    "the context shows it, vary your wording from earlier replies, and "
-    "keep it short and warm. Keep EVERY number, price, account number, "
+    "texting, in {lang} only. Reply in exactly ONE short sentence, "
+    "at most 15 words, warm and natural. Never give examples and never "
+    "tell the buyer what to type. Keep EVERY number, price, account number, "
     "name and reference EXACTLY as given. Do not add offers, discounts, "
     "prices or new information. Never use an em dash or three hyphens, "
     "use commas and full stops instead. Do not mention AI. "
@@ -101,8 +101,20 @@ def _clean(out: str) -> str:
 
 def _valid(out: str, original: str) -> bool:
     out = _clean(out)
-    return bool(out) and numbers_in(out) == numbers_in(original) \
-        and len(out) <= len(original) * 2 + 240
+    if not out or numbers_in(out) != numbers_in(original):
+        return False
+    if len(out) > len(original) * 2 + 240:
+        return False
+    # Plain replies must stay one short sentence with no examples.
+    # Structured replies (account details, catalogue) keep the
+    # template if the model tries to flatten them.
+    if "\n" not in original:
+        body = out.rstrip(".!?")
+        if any(mark in body for mark in ".!?\n"):
+            return False
+        if len(out.split()) > 20 or "for example" in out.lower():
+            return False
+    return True
 
 
 def _prompt(text: str, context: dict | None) -> str:

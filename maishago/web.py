@@ -245,26 +245,18 @@ async function productListText(){
  if(!ps.length) return "The shop is empty right now. The seller can add products.";
  return "Here is what is in the shop:\\n"+ps.map(p=>p.stock>0
   ? `- ${p.name}: ${fmt(p.asking_price)}, ${p.stock} in stock`
-  : `- ${p.name}: out of stock`).join("\\n")
-  +"\\nType the one you want, for example: How much are the sneakers?";
+  : `- ${p.name}: out of stock`).join("\\n");
 }
 async function showProducts(){add(await productListText(),"maishago");}
-function haggleText(price){
- return `The price is ${fmt(price)}. Type your offer, for example: I can pay ${fmt(Math.max(500,Math.round(price*0.8/500)*500))}. Or type: Okay, ${fmt(price)}. I will pay now`;
-}
 function paymentText(){
- return `To pay, transfer ${fmt(lastAgreed)} to the virtual account above. In this demo, type one of these:\\n- pay agreed amount\\n- pay 9500 (underpayment test)\\n- overpay agreed amount\\n- send fake alert\\n- send correct alert\\n- reset chat`;
-}
-function doneText(){
- return "Type buy something else to see the shop list again, or reset chat to start over.";
+ return `Demo payment options:\\n- pay agreed amount\\n- pay 9500 (underpayment test)\\n- overpay agreed amount\\n- send fake alert\\n- send correct alert\\n- reset chat`;
 }
 function show(d){
  add(d.reply,"maishago");
  if(d.agreed_price) lastAgreed=d.agreed_price;
  if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
- if(d.verdict==="VERIFIED"||d.state==="done"||d.state==="verified") add(doneText(),"maishago");
- else if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") add(paymentText(),"maishago");
- else if((d.state==="quote"||d.state==="haggling")&&d.price) add(haggleText(d.price),"maishago");
+ if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") add(paymentText(),"maishago");
+ else if(d.verdict==="VERIFIED"||d.state==="done"||d.state==="verified"||d.state==="quote"||d.state==="haggling") {}
  else showProducts();
 }
 async function post(message){
