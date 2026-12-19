@@ -217,6 +217,8 @@ CHAT_HTML = """<!DOCTYPE html>
  .bubble{max-width:86%;padding:.45rem .65rem;border-radius:12px;white-space:pre-wrap;line-height:1.38;font-size:.9rem;box-shadow:0 1px 2px #10182814}
  .buyer{align-self:flex-end;background:#d9f2e3}.maishago{align-self:flex-start;background:#fff}
  .note{align-self:center;background:#fef0c7;font-size:.86em;text-align:center}
+ .paybtns{display:flex;flex-wrap:wrap;gap:.35rem;align-self:flex-start;max-width:92%}
+ .paybtns button{background:#e6f4ef;color:#00775c;border:1px solid #bfe3d4;border-radius:999px;padding:.38rem .65rem;font-size:.84rem;font-weight:700;cursor:pointer}
  #bar{display:flex;gap:.4rem;padding:.45rem;background:#fff;border-top:1px solid #eaecf0}
  #msg{flex:1;border:1px solid #d0d5dd;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
  #send{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -248,18 +250,31 @@ async function productListText(){
   : `- ${p.name}: out of stock`).join("\\n");
 }
 async function showProducts(){add(await productListText(),"maishago");}
-function paymentText(){
- return `Demo payment options:\\n- pay agreed amount\\n- pay 9500 (underpayment test)\\n- overpay agreed amount\\n- send fake alert\\n- send correct alert\\n- reset chat`;
+// Demo pay buttons: tap to send, shown only after agreement is
+// reached. Before agreement there are no buttons at all.
+function clearPayButtons(){document.querySelectorAll(".paybtns").forEach(e=>e.remove());}
+function showPayButtons(){
+ clearPayButtons();
+ const row=document.createElement("div");row.className="paybtns";
+ [["Pay agreed amount","pay agreed amount"],
+  ["Pay \\u20a69,500 (underpay)","pay 9500"],
+  ["Overpay agreed amount","overpay agreed amount"],
+  ["Send fake alert","send fake alert"],
+  ["Send correct alert","send correct alert"]].forEach(([label,cmd])=>{
+  const b=document.createElement("button");b.type="button";b.textContent=label;
+  b.onclick=()=>post(cmd);row.appendChild(b);});
+ chat.appendChild(row);chat.scrollTop=chat.scrollHeight;
 }
 function show(d){
  add(d.reply,"maishago");
  if(d.agreed_price) lastAgreed=d.agreed_price;
  if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
- if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") add(paymentText(),"maishago");
+ if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") showPayButtons();
  // Catalogue shows once on load (greet) and on explicit typed request
  // only. Never auto-append it after a reply, that duplicated it.
 }
 async function post(message){
+ clearPayButtons();
  add(message,"buyer");
  const cmd=message.trim().toLowerCase();
  if(cmd==="reset chat"||cmd==="reset"){resetChat();return;}

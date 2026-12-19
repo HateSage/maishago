@@ -44,7 +44,7 @@ class ProductAndChatWindowTests(unittest.TestCase):
         self.assertNotIn("showOptions", chat.text)
         self.assertNotIn('className="options"', chat.text)
         for needle in ("productListText",
-                       "paymentText", "pay agreed amount",
+                       "showPayButtons", "pay agreed amount",
                        'id="msg"'):  # manual typing stays
             self.assertIn(needle, chat.text)
         # No examples and no duplicate price bubble after a quote.
@@ -54,6 +54,14 @@ class ProductAndChatWindowTests(unittest.TestCase):
         # after a reply (that made Hello repeat the list twice).
         self.assertNotIn("else showProducts()", chat.text)
         self.assertEqual(chat.text.count("showProducts();"), 2)
+        # Pay buttons are tap-to-send and only appear after agreement.
+        self.assertNotIn("paymentText", chat.text)
+        self.assertIn('d.state==="awaiting_payment"', chat.text)
+        self.assertIn("showPayButtons();", chat.text)
+        for label in ("Pay agreed amount", "underpay",
+                      "Overpay agreed amount", "Send fake alert",
+                      "Send correct alert"):
+            self.assertIn(label, chat.text)
         self.assertNotIn("doneText", chat.text)
         self.assertNotIn("Floor held", chat.text)  # no landing tiles
         self.assertNotIn("---", chat.text)
