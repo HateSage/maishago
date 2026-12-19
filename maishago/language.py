@@ -95,39 +95,43 @@ class Templates:
     def _pick(price: int, options: list[str]) -> str:
         return options[(price // 500) % len(options)]
 
-    def greeting(self, lang: str, catalogue_lines: str) -> str:
+    def greeting(self, lang: str, catalogue_lines: str = "") -> str:
+        # Short only. The catalogue is shown once by the chat page on
+        # load (and on explicit request), never repeated in a greeting.
         return {
-            "pidgin": f"Welcome! Na MaiShago be this, I dey sell for oga even when e dey sleep. Wetin you wan buy?\n{catalogue_lines}",
-            "english": f"Welcome! This is MaiShago, selling for the shop owner even while they sleep. What would you like to buy?\n{catalogue_lines}",
-            "hausa": f"Sannu! Ni ne MaiShago, ina sayarwa ga mai shago ko yana barci. Me kake so ka saya?\n{catalogue_lines}",
-            "igbo": f"Nnoo! Abu m MaiShago, ana m ere ahia maka onye nwe ulo ahia obula mgbe o na-ehi ura. Kedu ihe i choro izu?\n{catalogue_lines}",
-            "yoruba": f"Kaabo! Emi ni MaiShago, mo n ta fun olowo ile itaja paapaa nigba ti o ba sun. Kini o fe ra?\n{catalogue_lines}",
+            "pidgin": "Welcome! Wetin you wan buy?",
+            "english": "Welcome! What would you like to buy?",
+            "hausa": "Sannu! Me kake so ka saya?",
+            "igbo": "Nnoo! Kedu ihe i choro izu?",
+            "yoruba": "Kaabo! Kini o fe ra?",
         }[lang]
 
     def quote(self, lang: str, product: str, price: int,
               quantity: int = 1, unit_price: int | None = None) -> str:
+        # Price only. Never ask what the buyer can pay, they offer
+        # on their own if they want to haggle.
         p = money(price)
         if quantity > 1 and unit_price is not None:
             u = money(unit_price)
             return {
-                "pidgin": f"{quantity} x {product} na {u} each, total {p}, how much you fit pay?",
-                "english": f"{quantity} x {product} at {u} each is {p} total, what can you pay?",
-                "hausa": f"{quantity} x {product}, kowanne {u}, jimilla {p}, nawa za ka biya?",
-                "igbo": f"{quantity} x {product}, nke obula {u}, ngukota {p}, ego ole ka i ga-akwu?",
-                "yoruba": f"{quantity} x {product}, okan {u}, apapo {p}, elo ni o le san?",
+                "pidgin": f"{quantity} x {product} na {u} each, total {p}.",
+                "english": f"{quantity} x {product} at {u} each is {p} total.",
+                "hausa": f"{quantity} x {product}, kowanne {u}, jimilla {p}.",
+                "igbo": f"{quantity} x {product}, nke obula {u}, ngukota {p}.",
+                "yoruba": f"{quantity} x {product}, okan {u}, apapo {p}.",
             }[lang]
         return {
             "pidgin": self._pick(price, [
-                f"The {product} na {p}, how much you fit pay?",
-                f"For {product}, na {p}, wetin you fit do?",
-                f"{product} na {p}, talk your price."]),
+                f"The {product} na {p}.",
+                f"For {product}, na {p}.",
+                f"{product} na {p}."]),
             "english": self._pick(price, [
-                f"The {product} is {p}, what can you pay?",
-                f"The {product} is {p}, make me an offer.",
-                f"{product.capitalize()} goes for {p}, what works for you?"]),
-            "hausa": f"{product} din {p} ne, nawa za ka biya?",
-            "igbo": f"{product} bu {p}, ego ole ka i ga-akwu?",
-            "yoruba": f"{product} naa je {p}, elo ni o le san?",
+                f"The {product} is {p}.",
+                f"{product.capitalize()} goes for {p}.",
+                f"The {product} price is {p}."]),
+            "hausa": f"{product} din {p} ne.",
+            "igbo": f"{product} bu {p}.",
+            "yoruba": f"{product} naa je {p}.",
         }[lang]
 
     def counter(self, lang: str, price: int, final: bool = False) -> str:
@@ -166,14 +170,8 @@ class Templates:
         }[lang]
 
     def prompt_offer(self, lang: str, product: str, price: int) -> str:
-        p = money(price)
-        return {
-            "pidgin": f"The {product} na {p}, how much you fit pay?",
-            "english": f"The {product} is {p}, what can you pay?",
-            "hausa": f"{product} din {p} ne, nawa za ka biya?",
-            "igbo": f"{product} bu {p}, ego ole ka i ga-akwu?",
-            "yoruba": f"{product} naa je {p}, elo ni o le san?",
-        }[lang]
+        # Restate the price only, never ask what the buyer can pay.
+        return self.quote(lang, product, price)
 
     def agreed(self, lang: str, product: str, price: int, bank: str,
                account_name: str, account_number: str, reference: str) -> str:

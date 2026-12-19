@@ -45,7 +45,7 @@ class DefaultLanguageTests(unittest.TestCase):
         s = Session(expected_sender="Chinedu Okafor")
         r = s.handle("Hello")
         self.assertEqual(s.language, "english")
-        self.assertIn("Welcome! This is MaiShago", r.text)
+        self.assertIn("Welcome! What would you like to buy?", r.text)
         r = s.handle("How much are the sneakers?")
         self.assertEqual(s.language, "english")
         self.assertIn("is \u20a645,000", r.text)
@@ -226,10 +226,22 @@ class NegotiationTests(unittest.TestCase):
         r = s.handle("How much be the earbuds?")
         self.assertEqual((r.state, r.price), (State.QUOTE, 25000))
 
-    def test_greeting_lists_catalogue(self):
+    def test_greeting_short_no_catalogue(self):
+        # Catalogue shows once on chat load; a greeting must not repeat it.
         s = self.session()
         r = s.handle("Hello")
-        self.assertIn("sneakers", r.text)
+        self.assertNotIn("sneakers", r.text)
+        self.assertNotIn("45,000", r.text)
+        self.assertLessEqual(len(r.text.split()), 8)
+
+    def test_quote_price_only_never_asks_what_buyer_can_pay(self):
+        s = self.session()
+        r = s.handle("How much are the sneakers?")
+        self.assertIn("45,000", r.text)
+        self.assertNotIn("?", r.text)
+        for ask in ("what can you pay", "make me an offer",
+                    "what works for you"):
+            self.assertNotIn(ask, r.text.lower())
 
 
 if __name__ == "__main__":

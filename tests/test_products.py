@@ -50,6 +50,10 @@ class ProductAndChatWindowTests(unittest.TestCase):
         # No examples and no duplicate price bubble after a quote.
         self.assertNotIn("for example", chat.text)
         self.assertNotIn("haggleText", chat.text)
+        # Catalogue once on load only: show() must not auto-append it
+        # after a reply (that made Hello repeat the list twice).
+        self.assertNotIn("else showProducts()", chat.text)
+        self.assertEqual(chat.text.count("showProducts();"), 2)
         self.assertNotIn("doneText", chat.text)
         self.assertNotIn("Floor held", chat.text)  # no landing tiles
         self.assertNotIn("---", chat.text)

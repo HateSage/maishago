@@ -147,6 +147,12 @@ class GeminiStatusTests(unittest.TestCase):
         self.assertIn("PERMISSION_DENIED", status["last_error"])
         self.assertNotIn("secret-test-key", str(status))
 
+    def test_asking_what_buyer_can_pay_rejected(self):
+        g = GeminiPhrasing("k", transport=lambda *a: gemini_reply(
+            "The sneakers is \u20a645,000, what can you pay?"))
+        original = "The sneakers is \u20a645,000."
+        self.assertEqual(g.phrase(original, "english"), original)
+
     def test_empty_reply_reason_recorded(self):
         from maishago.llm import llm_status
         g = GeminiPhrasing("k", transport=lambda *a: {

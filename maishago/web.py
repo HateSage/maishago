@@ -256,8 +256,8 @@ function show(d){
  if(d.agreed_price) lastAgreed=d.agreed_price;
  if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
  if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") add(paymentText(),"maishago");
- else if(d.verdict==="VERIFIED"||d.state==="done"||d.state==="verified"||d.state==="quote"||d.state==="haggling") {}
- else showProducts();
+ // Catalogue shows once on load (greet) and on explicit typed request
+ // only. Never auto-append it after a reply, that duplicated it.
 }
 async function post(message){
  add(message,"buyer");

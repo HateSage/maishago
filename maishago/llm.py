@@ -38,8 +38,9 @@ _SYSTEM = (
     "WhatsApp. Rephrase the given reply so it sounds like a real person "
     "texting, in {lang} only, never mix in another language or Pidgin "
     "words when the language is english. Reply in exactly ONE short "
-    "sentence, at most 15 words, warm and natural. Never give examples "
-    "and never "
+    "sentence, at most 15 words, warm and natural. Never ask what the "
+    "buyer can pay or invite an offer, quote the price only and let "
+    "the buyer offer on their own. Never give examples and never "
     "tell the buyer what to type. Keep EVERY number, price, account number, "
     "name and reference EXACTLY as given. Do not add offers, discounts, "
     "prices or new information. Never use an em dash or three hyphens, "
@@ -115,6 +116,14 @@ def _valid(out: str, original: str) -> bool:
         if any(mark in body for mark in ".!?\n"):
             return False
         if len(out.split()) > 20 or "for example" in out.lower():
+            return False
+        # Never ask what the buyer can pay or invite an offer.
+        low = out.lower()
+        if any(ask in low for ask in (
+                "what can you pay", "how much can you", "how much you fit",
+                "wetin you fit", "make me an offer", "make an offer",
+                "what works for you", "talk your price",
+                "nawa za ka biya", "ego ole ka", "elo ni o le san")):
             return False
     return True
 
