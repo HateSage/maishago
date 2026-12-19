@@ -1,7 +1,7 @@
 """Inline HTML pages: seller log, demo chat, seller monitor.
 
-Template 7 "Bento SaaS": light grey canvas, white bento tiles, green
-accent, scannable in five seconds. Kept dependency free (no template
+Template 7 "Bento SaaS", dark theme: deep green-charcoal canvas, dark
+bento tiles, WhatsApp green accent, scannable in five seconds. Kept dependency free (no template
 engine, no external assets) so the demo runs offline and fast on cheap
 phones. Icons are individual inline SVGs from the Neat Icons free set
 (neaticons.com, in app use, set not redistributed). Deal steps, payment
@@ -11,37 +11,38 @@ patterns (github.com/flohoeller/affectui) as static CSS and JS.
 
 _BENTO_CSS = """
  *{box-sizing:border-box}
- body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#f2f4f7;color:#101828;font-size:14.5px}
- a{color:#00775c;font-weight:600}
+ :root{color-scheme:dark}
+ body{font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;margin:0;background:#0b141a;color:#e9edef;font-size:14.5px}
+ a{color:#2ee6a8;font-weight:600}
  .wrap{max-width:980px;margin:0 auto;padding:.55rem .7rem 1.1rem}
  nav{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;padding:.35rem 0}
  .brand{display:flex;align-items:center;gap:.4rem;font-size:1.05rem;font-weight:900;letter-spacing:-.02em}
- .brand .mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:#008069;color:#fff}
+ .brand .mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:9px;background:#00a884;color:#06281f}
  .links{display:flex;gap:.3rem;flex-wrap:wrap}
- .links a{background:#fff;color:#101828;text-decoration:none;padding:.32rem .65rem;border-radius:999px;box-shadow:0 1px 4px #10182814;font-size:.82rem}
- .links a.on{background:#101828;color:#fff}
+ .links a{background:#1f2c34;color:#e9edef;text-decoration:none;padding:.32rem .65rem;border-radius:999px;box-shadow:0 1px 4px #00000055;font-size:.82rem}
+ .links a.on{background:#00a884;color:#06281f}
  .hero{display:grid;grid-template-columns:1.4fr 1fr;gap:.5rem;margin:.25rem 0 .5rem}
  @media(max-width:820px){.hero{grid-template-columns:1fr}}
- .tile{background:#fff;border-radius:14px;padding:.75rem .85rem;box-shadow:0 1px 4px #10182812}
+ .tile{background:#1f2c34;border-radius:14px;padding:.75rem .85rem;box-shadow:0 1px 4px #00000045}
  .tile h1{margin:.1rem 0 .3rem;font-size:clamp(1.25rem,3vw,1.8rem);letter-spacing:-.03em;line-height:1.05}
- .tile p{margin:.2rem 0;color:#475467;line-height:1.4;font-size:.9rem}
- .eyebrow{display:inline-block;background:#e6f4ef;color:#00775c;font-weight:800;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;padding:.18rem .45rem;border-radius:999px}
+ .tile p{margin:.2rem 0;color:#aebac1;line-height:1.4;font-size:.9rem}
+ .eyebrow{display:inline-block;background:#10362c;color:#2ee6a8;font-weight:800;font-size:.66rem;letter-spacing:.06em;text-transform:uppercase;padding:.18rem .45rem;border-radius:999px}
  .bento{display:grid;grid-template-columns:1fr 1fr;gap:.5rem}
  .bento .tile{padding:.55rem .65rem}
  .num{font-size:1.2rem;font-weight:900;letter-spacing:-.03em}
- .num.green{color:#008069}
- .cap{color:#475467;font-size:.79rem;margin-top:.1rem;line-height:1.3}
+ .num.green{color:#00a884}
+ .cap{color:#aebac1;font-size:.79rem;margin-top:.1rem;line-height:1.3}
  .ic{width:15px;height:15px;flex:none;vertical-align:-3px}
- button{background:#008069;color:#fff;border:0;border-radius:999px;padding:.42rem .8rem;font-weight:800;cursor:pointer;font-size:.85rem}
- button:hover{background:#00775c}
+ button{background:#00a884;color:#06281f;border:0;border-radius:999px;padding:.42rem .8rem;font-weight:800;cursor:pointer;font-size:.85rem}
+ button:hover{background:#2ee6a8}
  button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #25d366;outline-offset:2px}
- .badge{display:inline-block;border-radius:999px;padding:.1rem .45rem;font-size:.68rem;font-weight:800;background:#e6f4ef;color:#00775c}
- .badge.lang{background:#e8eefc;color:#274690}
- .badge.flagged,.badge.flag{background:#fde8e8;color:#b42318}
- .badge.verified,.badge.ok{background:#d9f2e3;color:#067647}
- .badge.va_issued{background:#fef0c7;color:#93370d}
- .badge.negotiating{background:#ece9fb;color:#42307d}
- footer{color:#667085;text-align:center;padding:.7rem;font-size:.78rem}
+ .badge{display:inline-block;border-radius:999px;padding:.1rem .45rem;font-size:.68rem;font-weight:800;background:#10362c;color:#2ee6a8}
+ .badge.lang{background:#1c2b4a;color:#84adff}
+ .badge.flagged,.badge.flag{background:#3d1a1a;color:#f97066}
+ .badge.verified,.badge.ok{background:#0d3b2e;color:#32d583}
+ .badge.va_issued{background:#3a2e12;color:#fdb022}
+ .badge.negotiating{background:#2a2445;color:#bdb4fe}
+ footer{color:#8696a0;text-align:center;padding:.7rem;font-size:.78rem}
  @media(max-width:640px){.wrap{padding:.45rem .5rem .9rem}.hero{gap:.4rem}.bento{gap:.4rem}.tile{padding:.6rem .7rem}.tile h1{font-size:1.3rem}.links a{padding:.28rem .55rem;font-size:.78rem}}
  @media(prefers-reduced-motion:reduce){*{animation-duration:1ms!important;animation-iteration-count:1!important;transition:none!important}}
 """
@@ -90,22 +91,22 @@ SELLER_LOG_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MaiShago Seller Log</title>
 <style>""" + _BENTO_CSS + """
- .card{background:#fff;border-radius:14px;padding:.75rem .85rem;margin:.5rem 0;box-shadow:0 1px 4px #10182812}
+ .card{background:#1f2c34;border-radius:14px;padding:.75rem .85rem;margin:.5rem 0;box-shadow:0 1px 4px #00000045}
  h2{margin:.05rem 0 .5rem;font-size:.98rem;letter-spacing:-.01em}
- details.conv{background:#fff;border-radius:14px;margin:.45rem 0;box-shadow:0 1px 4px #10182812;overflow:hidden}
+ details.conv{background:#1f2c34;border-radius:14px;margin:.45rem 0;box-shadow:0 1px 4px #00000045;overflow:hidden}
  details.conv summary{cursor:pointer;list-style:none;padding:.6rem .8rem;display:flex;flex-wrap:wrap;gap:.3rem .55rem;align-items:center}
  details.conv summary::-webkit-details-marker{display:none}
- details.conv summary .chev{margin-left:auto;color:#667085;font-weight:800;transition:transform .2s}
+ details.conv summary .chev{margin-left:auto;color:#8696a0;font-weight:800;transition:transform .2s}
  details.conv[open ] summary .chev{transform:rotate(180deg)}
  details.conv .who{font-weight:900;font-size:.92rem}
- details.conv .meta{color:#475467;font-size:.82rem}
- details.conv .body{padding:0 .8rem .7rem;border-top:1px solid #eaecf0}
+ details.conv .meta{color:#aebac1;font-size:.82rem}
+ details.conv .body{padding:0 .8rem .7rem;border-top:1px solid #2a3942}
  .msg{margin:.3rem 0;display:flex}.buyer{justify-content:flex-end}
  .bubble{display:inline-block;padding:.42rem .65rem;border-radius:12px;max-width:86%;white-space:pre-wrap;line-height:1.38;font-size:.9rem}
- .buyer .bubble{background:#d9f2e3}.maishago .bubble{background:#f2f4f7}
- .note{display:inline-block;background:#fef0c7;color:#93370d;border-radius:9px;padding:.3rem .55rem;margin:.2rem 0;font-size:.85rem;font-weight:700}
- table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #eaecf0;padding:.35rem .3rem;font-size:.86rem;text-align:left}
- .empty{color:#475467;padding:.4rem 0;font-size:.88rem}
+ .buyer .bubble{background:#005c4b}.maishago .bubble{background:#0b141a}
+ .note{display:inline-block;background:#3a2e12;color:#fdb022;border-radius:9px;padding:.3rem .55rem;margin:.2rem 0;font-size:.85rem;font-weight:700}
+ table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #2a3942;padding:.35rem .3rem;font-size:.86rem;text-align:left}
+ .empty{color:#aebac1;padding:.4rem 0;font-size:.88rem}
 </style></head><body><div class="wrap">
 """ + _nav("log") + _hero(
     "Seller Log",
@@ -157,14 +158,14 @@ LANDING_HTML = """<!DOCTYPE html>
  .steps .tile p{margin:0}
  .openchat{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
  .openchat h2{margin:.05rem 0 .2rem;font-size:1rem}
- .bigbtn{display:inline-block;background:#008069;color:#fff;text-decoration:none;border-radius:999px;padding:.6rem 1.1rem;font-weight:900;font-size:.95rem}
- .bigbtn:hover{background:#00775c}
+ .bigbtn{display:inline-block;background:#00a884;color:#06281f;text-decoration:none;border-radius:999px;padding:.6rem 1.1rem;font-weight:900;font-size:.95rem}
+ .bigbtn:hover{background:#2ee6a8}
  .prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.5rem}
- .prod{background:#fff;border-radius:14px;padding:.7rem .8rem;box-shadow:0 1px 4px #10182812}
+ .prod{background:#1f2c34;border-radius:14px;padding:.7rem .8rem;box-shadow:0 1px 4px #00000045}
  .prod b{font-size:.95rem}.prod .price{font-size:1.15rem;font-weight:900;margin:.25rem 0}
  .prod .row{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-top:.45rem}
  .prod a{font-size:.82rem}
- .badge.out{background:#fde8e8;color:#b42318}.badge.low{background:#fef0c7;color:#93370d}
+ .badge.out{background:#3d1a1a;color:#f97066}.badge.low{background:#3a2e12;color:#fdb022}
  h2.sec{margin:.6rem 0 .45rem;font-size:1rem}
 </style></head><body><div class="wrap">
 """ + _nav("demo") + _hero(
@@ -209,19 +210,19 @@ CHAT_HTML = """<!DOCTYPE html>
 <title>MaiShago Chat</title>
 <style>""" + _BENTO_CSS + """
  .wrap{max-width:600px}
- #phone{background:#fff;border-radius:18px;box-shadow:0 6px 24px #1018281f;overflow:hidden;display:flex;flex-direction:column;height:min(760px,calc(100dvh - 92px))}
- #phone header{background:#008069;color:#fff;padding:.6rem .8rem}
+ #phone{background:#1f2c34;border-radius:18px;box-shadow:0 6px 24px #00000066;overflow:hidden;display:flex;flex-direction:column;height:min(760px,calc(100dvh - 92px))}
+ #phone header{background:#1f2c34;color:#e9edef;padding:.6rem .8rem}
  #phone header b{font-size:.98rem} #phone header small{display:block;opacity:.9;margin-top:.1rem;line-height:1.35;font-size:.8rem}
- #phone header a{color:#c8f7d4}
- #chat{flex:1;overflow-y:auto;padding:.65rem;display:flex;flex-direction:column;gap:.35rem;background:#f7f8f7}
- .bubble{max-width:86%;padding:.45rem .65rem;border-radius:12px;white-space:pre-wrap;line-height:1.38;font-size:.9rem;box-shadow:0 1px 2px #10182814}
- .buyer{align-self:flex-end;background:#d9f2e3}.maishago{align-self:flex-start;background:#fff}
- .note{align-self:center;background:#fef0c7;font-size:.86em;text-align:center}
+ #phone header a{color:#2ee6a8}
+ #chat{flex:1;overflow-y:auto;padding:.65rem;display:flex;flex-direction:column;gap:.35rem;background:#0b141a}
+ .bubble{max-width:86%;padding:.45rem .65rem;border-radius:12px;white-space:pre-wrap;line-height:1.38;font-size:.9rem;box-shadow:0 1px 2px #00000055}
+ .buyer{align-self:flex-end;background:#005c4b}.maishago{align-self:flex-start;background:#1f2c34}
+ .note{align-self:center;background:#3a2e12;font-size:.86em;text-align:center}
  .chips{display:flex;flex-wrap:wrap;gap:.3rem;align-self:flex-start;max-width:92%}
- .chips button{background:#e6f4ef;color:#00775c;border:1px solid #bfe3d4;border-radius:999px;padding:.28rem .55rem;font-size:.8rem;font-weight:700;cursor:pointer}
- .chips button:active{background:#cdeadd}
- #bar{display:flex;gap:.4rem;padding:.45rem;background:#fff;border-top:1px solid #eaecf0}
- #msg{flex:1;border:1px solid #d0d5dd;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
+ .chips button{background:#10362c;color:#2ee6a8;border:1px solid #14532d;border-radius:999px;padding:.28rem .55rem;font-size:.8rem;font-weight:700;cursor:pointer}
+ .chips button:active{background:#14532d}
+ #bar{display:flex;gap:.4rem;padding:.45rem;background:#1f2c34;border-top:1px solid #2a3942}
+ #msg{flex:1;background:#2a3942;color:#e9edef;border:1px solid #374248;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
  #send{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
 </style></head><body><div class="wrap">
 """ + _nav("chat") + """
@@ -328,23 +329,23 @@ SELLER_PRODUCTS_HTML = """<!DOCTYPE html>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MaiShago Seller Products</title>
 <style>""" + _BENTO_CSS + """
- .card{background:#fff;border-radius:14px;padding:.75rem .85rem;margin:.5rem 0;box-shadow:0 1px 4px #10182812}
+ .card{background:#1f2c34;border-radius:14px;padding:.75rem .85rem;margin:.5rem 0;box-shadow:0 1px 4px #00000045}
  h2{margin:.05rem 0 .5rem;font-size:.98rem}
  .form{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:.45rem}
  @media(max-width:760px){.form{grid-template-columns:1fr 1fr}}
- label{font-size:.75rem;font-weight:800;color:#475467;display:grid;gap:.25rem}
- input{border:1px solid #d0d5dd;border-radius:10px;padding:.5rem .6rem;font-size:.92rem;width:100%;min-width:0}
- .hint{color:#667085;font-size:.8rem;margin:.45rem 0 0;line-height:1.4}
+ label{font-size:.75rem;font-weight:800;color:#aebac1;display:grid;gap:.25rem}
+ input{background:#2a3942;color:#e9edef;border:1px solid #374248;border-radius:10px;padding:.5rem .6rem;font-size:.92rem;width:100%;min-width:0}
+ .hint{color:#8696a0;font-size:.8rem;margin:.45rem 0 0;line-height:1.4}
  .msg{margin:.5rem 0;font-weight:800;font-size:.88rem}
- .msg.err{color:#b42318}.msg.ok{color:#067647}
- .prod{border:1px solid #eaecf0;border-radius:12px;padding:.65rem;margin:.45rem 0;background:#f9fafb}
+ .msg.err{color:#f97066}.msg.ok{color:#32d583}
+ .prod{border:1px solid #2a3942;border-radius:12px;padding:.65rem;margin:.45rem 0;background:#182229}
  .prod .head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;margin-bottom:.5rem}
  .prod .head b{font-size:.95rem}
  .edit{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:.4rem;align-items:end}
  @media(max-width:760px){.edit{grid-template-columns:1fr 1fr}}
- button.danger{background:#fde8e8;color:#b42318}
- button.ghost{background:#e6f4ef;color:#00775c}
- .badge.out{background:#fde8e8;color:#b42318}.badge.low{background:#fef0c7;color:#93370d}
+ button.danger{background:#3d1a1a;color:#f97066}
+ button.ghost{background:#10362c;color:#2ee6a8}
+ .badge.out{background:#3d1a1a;color:#f97066}.badge.low{background:#3a2e12;color:#fdb022}
 </style></head><body><div class="wrap">
 """ + _nav("seller") + _hero(
     "Your products, your floor, your stock.",
@@ -424,57 +425,57 @@ MONITOR_HTML = """<!DOCTYPE html>
 <title>MaiShago Seller Monitor</title>
 <style>""" + _BENTO_CSS + """
  .toolbar{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;margin:.15rem 0 .5rem}
- .live{display:inline-flex;align-items:center;gap:.35rem;background:#fff;border-radius:999px;padding:.35rem .65rem;font-weight:800;font-size:.82rem;box-shadow:0 1px 4px #10182814}
+ .live{display:inline-flex;align-items:center;gap:.35rem;background:#1f2c34;border-radius:999px;padding:.35rem .65rem;font-weight:800;font-size:.82rem;box-shadow:0 1px 4px #00000055}
  .dot{width:8px;height:8px;border-radius:50%;background:#12b76a;animation:pulse 1.4s infinite}
  @keyframes pulse{0%{box-shadow:0 0 0 0 #12b76a55}70%{box-shadow:0 0 0 9px transparent}100%{box-shadow:0 0 0 0 transparent}}
- .cta-note{font-size:.72rem;color:#667085;text-align:right;margin-top:.25rem}
+ .cta-note{font-size:.72rem;color:#8696a0;text-align:right;margin-top:.25rem}
  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:.5rem;margin-bottom:.5rem}
- .kpi{background:#fff;border-radius:14px;padding:.65rem .75rem;box-shadow:0 1px 4px #10182812}
- .kpi .label{display:flex;align-items:center;gap:.35rem;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:#667085;font-weight:800}
+ .kpi{background:#1f2c34;border-radius:14px;padding:.65rem .75rem;box-shadow:0 1px 4px #00000045}
+ .kpi .label{display:flex;align-items:center;gap:.35rem;font-size:.66rem;text-transform:uppercase;letter-spacing:.07em;color:#8696a0;font-weight:800}
  .kpi .value{font-size:1.3rem;font-weight:900;letter-spacing:-.03em;margin:.2rem 0 .08rem}
- .kpi .note{color:#475467;font-size:.78rem;line-height:1.3}
- .kpi.gold .value{color:#b54708}.kpi.red .value{color:#b42318}.kpi.green .value{color:#067647}
- .chip{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:7px;background:#e6f4ef;color:#008069}
- .kpi.gold .chip{background:#fef0c7;color:#b54708}.kpi.red .chip{background:#fde8e8;color:#b42318}
+ .kpi .note{color:#aebac1;font-size:.78rem;line-height:1.3}
+ .kpi.gold .value{color:#f79009}.kpi.red .value{color:#f97066}.kpi.green .value{color:#32d583}
+ .chip{display:inline-flex;align-items:center;justify-content:center;width:23px;height:23px;border-radius:7px;background:#10362c;color:#00a884}
+ .kpi.gold .chip{background:#3a2e12;color:#f79009}.kpi.red .chip{background:#3d1a1a;color:#f97066}
  .grid{display:grid;grid-template-columns:1.65fr 1fr;gap:.5rem;align-items:start}
  @media(max-width:900px){.grid{grid-template-columns:1fr}}
- section{background:#fff;border-radius:14px;padding:.75rem .85rem;margin-bottom:.5rem;box-shadow:0 1px 4px #10182812}
+ section{background:#1f2c34;border-radius:14px;padding:.75rem .85rem;margin-bottom:.5rem;box-shadow:0 1px 4px #00000045}
  h2{margin:.05rem 0 .5rem;font-size:.98rem;letter-spacing:-.01em;display:flex;align-items:center;gap:.4rem}
- h2 .ic{color:#008069}
- .card{background:#f9fafb;border:1px solid #eaecf0;border-radius:12px;padding:.65rem;margin:.45rem 0;font-size:.9rem;animation:fadein .4s ease both}
+ h2 .ic{color:#00a884}
+ .card{background:#182229;border:1px solid #2a3942;border-radius:12px;padding:.65rem;margin:.45rem 0;font-size:.9rem;animation:fadein .4s ease both}
  @keyframes fadein{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
  .row{display:flex;flex-wrap:wrap;gap:.35rem;align-items:center;justify-content:space-between}
  .prices{display:grid;grid-template-columns:repeat(auto-fit,minmax(86px,1fr));gap:.35rem;margin:.5rem 0}
- .price{background:#fff;border:1px solid #eaecf0;border-radius:10px;padding:.38rem}
- .price small{display:block;color:#667085;text-transform:uppercase;font-size:.6rem;letter-spacing:.05em;font-weight:700}
- .price b{font-size:.92rem}.floor b{color:#b42318}.agreed b{color:#067647}
- .bar{height:6px;background:#eaecf0;border-radius:99px;overflow:hidden}
+ .price{background:#1f2c34;border:1px solid #2a3942;border-radius:10px;padding:.38rem}
+ .price small{display:block;color:#8696a0;text-transform:uppercase;font-size:.6rem;letter-spacing:.05em;font-weight:700}
+ .price b{font-size:.92rem}.floor b{color:#f97066}.agreed b{color:#32d583}
+ .bar{height:6px;background:#2a3942;border-radius:99px;overflow:hidden}
  .bar i{display:block;height:100%;background:linear-gradient(90deg,#f79009,#12b76a);border-radius:99px;transition:width .6s}
- .barlabels{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;font-size:.7rem;color:#667085;margin-top:.2rem}
- .va{font-family:ui-monospace,monospace;background:#101828;color:#a6f4c5;border-radius:0 0 10px 10px;padding:.45rem .6rem;word-break:break-all;line-height:1.4;font-size:.82rem}
- .event{display:flex;gap:.5rem;padding:.4rem .05rem;border-bottom:1px solid #eaecf0;font-size:.85rem;line-height:1.35}
- .event time{color:#667085;white-space:nowrap;font-size:.74rem;padding-top:.1rem}
- .event.alert{color:#b42318}.event.ok{color:#067647}
- .empty{color:#475467;padding:.45rem 0;font-size:.88rem}
+ .barlabels{display:flex;justify-content:space-between;gap:.4rem;flex-wrap:wrap;font-size:.7rem;color:#8696a0;margin-top:.2rem}
+ .va{font-family:ui-monospace,monospace;background:#0b141a;color:#a6f4c5;border-radius:0 0 10px 10px;padding:.45rem .6rem;word-break:break-all;line-height:1.4;font-size:.82rem}
+ .event{display:flex;gap:.5rem;padding:.4rem .05rem;border-bottom:1px solid #2a3942;font-size:.85rem;line-height:1.35}
+ .event time{color:#8696a0;white-space:nowrap;font-size:.74rem;padding-top:.1rem}
+ .event.alert{color:#f97066}.event.ok{color:#32d583}
+ .empty{color:#aebac1;padding:.45rem 0;font-size:.88rem}
  .release{background:#067647;color:#fff;border-radius:10px;padding:.5rem .7rem;margin:.4rem 0;font-size:.88rem;font-weight:700}
  .steps{display:flex;gap:.25rem;flex-wrap:wrap;margin:.45rem 0 .3rem;padding:0;list-style:none}
- .steps li{display:flex;align-items:center;gap:.25rem;font-size:.7rem;font-weight:700;color:#667085;background:#eaecf0;border-radius:999px;padding:.2rem .45rem}
- .steps li.done{color:#067647;background:#d9f2e3}
- .steps li.now{color:#93370d;background:#fef0c7;box-shadow:inset 0 0 0 1px #fdb022}
+ .steps li{display:flex;align-items:center;gap:.25rem;font-size:.7rem;font-weight:700;color:#8696a0;background:#2a3942;border-radius:999px;padding:.2rem .45rem}
+ .steps li.done{color:#32d583;background:#0d3b2e}
+ .steps li.now{color:#fdb022;background:#3a2e12;box-shadow:inset 0 0 0 1px #fdb022}
  .steps .tick{width:15px;height:15px;border-radius:50%;background:#12b76a;display:inline-flex;align-items:center;justify-content:center}
  .steps .tick svg{width:9px;height:9px}.steps .tick path{stroke:#fff;stroke-width:2;fill:none}
- .toolcall{border:1px solid #d0d5dd;border-radius:10px;overflow:hidden;margin-top:.45rem;background:#fff}
- .toolcall .head{display:flex;gap:.45rem;align-items:center;padding:.45rem .6rem;font-size:.88rem;background:#f2f4f7;font-weight:800;flex-wrap:wrap}
- .toolcall[data-status="flagged"] .head{background:#fde8e8;color:#b42318}
- .toolcall[data-status="verified"] .head{background:#d9f2e3;color:#067647}
- .toolcall .glyph{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#008069;color:#fff;flex:none}
- .toolcall[data-status="flagged"] .glyph{background:#b42318}
+ .toolcall{border:1px solid #374248;border-radius:10px;overflow:hidden;margin-top:.45rem;background:#1f2c34}
+ .toolcall .head{display:flex;gap:.45rem;align-items:center;padding:.45rem .6rem;font-size:.88rem;background:#0b141a;font-weight:800;flex-wrap:wrap}
+ .toolcall[data-status="flagged"] .head{background:#3d1a1a;color:#f97066}
+ .toolcall[data-status="verified"] .head{background:#0d3b2e;color:#32d583}
+ .toolcall .glyph{width:18px;height:18px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#00a884;color:#06281f;flex:none}
+ .toolcall[data-status="flagged"] .glyph{background:#b42318;color:#fff}
  .toolcall .meta{margin-left:auto;font-size:.8rem;opacity:.75}
- .inbox{background:#fff;border-radius:14px;padding:.75rem .85rem;margin-bottom:.5rem;box-shadow:0 1px 4px #10182812}
+ .inbox{background:#1f2c34;border-radius:14px;padding:.75rem .85rem;margin-bottom:.5rem;box-shadow:0 1px 4px #00000045}
  .inbox h2{margin-bottom:.4rem}
- .inbox .item{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:space-between;background:#f0fdf4;border:1px solid #abefc6;border-radius:11px;padding:.5rem .7rem;margin:.35rem 0;font-size:.88rem}
- .inbox .item.hold{background:#fef3f2;border-color:#fecdca;color:#7a271a}
- .inbox .clear{color:#475467;padding:.35rem 0}
+ .inbox .item{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center;justify-content:space-between;background:#0d2b1f;border:1px solid #14532d;border-radius:11px;padding:.5rem .7rem;margin:.35rem 0;font-size:.88rem}
+ .inbox .item.hold{background:#331512;border-color:#5a1f1a;color:#fda29b}
+ .inbox .clear{color:#aebac1;padding:.35rem 0}
 </style></head><body><div class="wrap">
 """ + _nav("monitor") + _hero(
     "Seller stays in control.",
