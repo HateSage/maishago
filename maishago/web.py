@@ -153,13 +153,46 @@ MONITOR_HTML = """<!DOCTYPE html>
  .event time{opacity:.6;white-space:nowrap;font-size:.8rem;padding-top:.15rem}
  .event.alert{color:#ffb3ab}.event.ok{color:#a7f3c5}
  .empty{opacity:.75;padding:1rem}.release{background:#14532d;border:1px solid #25d366;border-radius:12px;padding:.8rem 1rem;margin:.6rem 0;font-weight:700}
+
+ /* Adapted (static CSS/JS, no React) from affectUI free MIT components:
+    Tool Call Card, Decision Inbox, Progress Tracker, Thinking Loader.
+    Source: github.com/flohoeller/affectui (MIT). Patterns only, MaiShago styles. */
+ .shine{color:transparent;background:linear-gradient(90deg,#eafff2 38%,#8ff5bd 50%,#eafff2 62%) 100% 0/300% 100% no-repeat;-webkit-background-clip:text;background-clip:text;animation:sweep 1.8s linear infinite}
+ @keyframes sweep{to{background-position:0% 0}}
+ @keyframes pop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.15)}100%{transform:scale(1);opacity:1}}
+ @keyframes draw{to{stroke-dashoffset:0}}
+ @keyframes fadein{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+ .card{animation:fadein .45s ease both}
+ /* Progress Tracker: deal steps */
+ .steps{display:flex;gap:.35rem;flex-wrap:wrap;margin:.7rem 0 .2rem;padding:0;list-style:none}
+ .steps li{display:flex;align-items:center;gap:.35rem;font-size:.78rem;font-weight:700;color:#7a8a80;background:#eef6f0;border-radius:999px;padding:.28rem .6rem}
+ .steps li.done{color:#14532d;background:#c8f7d4}
+ .steps li.now{color:#7a5200;background:#fff3cd;box-shadow:inset 0 0 0 1px #ffd54d}
+ .steps .tick{width:15px;height:15px;border-radius:50%;background:#25d366;display:inline-flex;align-items:center;justify-content:center;animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+ .steps .tick svg{width:9px;height:9px}.steps .tick path{stroke:#fff;stroke-width:2;fill:none;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .36s ease .12s forwards}
+ .bar i{position:relative;overflow:hidden}
+ /* Tool Call Card: payment verification one-liner */
+ .toolcall{border:1px solid #d7e8dc;border-radius:12px;overflow:hidden;margin-top:.6rem}
+ .toolcall .head{display:flex;gap:.6rem;align-items:center;padding:.65rem .8rem;background:#f2faf4;font-weight:800}
+ .toolcall[data-status="flagged"] .head{background:#fde2e2;color:#b71c1c}
+ .toolcall[data-status="verified"] .head{background:#c8f7d4;color:#14532d}
+ .toolcall .glyph{width:22px;height:22px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:#075e54;color:#fff;flex:none;animation:pop .45s cubic-bezier(.34,1.56,.64,1) both}
+ .toolcall[data-status="flagged"] .glyph{background:#b71c1c}
+ .toolcall .meta{margin-left:auto;font-size:.78rem;opacity:.7;font-variant-numeric:tabular-nums}
+ .toolcall .va{margin:0;border-radius:0}
+ /* Decision Inbox: release / hold decisions */
+ .inbox{background:#102a1e;border:1px solid #25d36655;border-radius:18px;padding:1rem 1.1rem;margin-bottom:1.2rem}
+ .inbox h2{margin:0 0 .6rem}.inbox .item{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center;justify-content:space-between;background:#f7fff9;color:#173324;border-radius:12px;padding:.7rem .9rem;margin:.5rem 0;animation:fadein .4s ease both}
+ .inbox .item.hold{background:#fde2e2;color:#7f1d1d}
+ .inbox .clear{opacity:.85;padding:.4rem 0}
+ @media(prefers-reduced-motion:reduce){*{animation-duration:1ms!important;animation-iteration-count:1!important}}
  footer{opacity:.65;text-align:center;padding:1rem;font-size:.85rem}
 </style></head><body>
 <header>
  <div><h1>🛍️ MaiShago — Seller Monitor</h1>
  <div class="sub">Live haggles · floor protected in code · fake alerts blocked · <a href="/demo">chat simulator</a> · <a href="/">seller log</a></div></div>
  <div style="display:flex;gap:.6rem;align-items:center;flex-wrap:wrap">
-  <span class="live"><span class="dot"></span> LIVE · refresh <span id="count">3</span>s</span>
+  <span class="live"><span class="dot"></span> <span class="shine">MaiShago working</span> · LIVE · refresh <span id="count">3</span>s</span>
   <button onclick="seed()">Load demo data</button>
  </div>
 </header>
@@ -180,6 +213,15 @@ const fmt=n=>n==null?"—":"₦"+Number(n).toLocaleString();
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const langName={pidgin:"Pidgin",hausa:"Hausa",yoruba:"Yoruba",igbo:"Igbo",english:"English"};
 const buyerName=id=>esc(id.replace(/^demo-monitor-/,"").replace(/^demo-/,"demo · "));
+
+function dealSteps(h){
+ const steps=[["Asking",!!h.asking_price],["Haggling",h.rounds>0||!!h.last_buyer_offer],
+  ["Agreed",!!h.agreed_price],["Account issued",!!h.virtual_account],
+  ["Verified",h.payment_status==="verified"]];
+ let now=steps.findIndex(x=>!x[1]); if(now<0)now=steps.length;
+ return `<ol class="steps" aria-label="Deal progress">`+steps.map((x,i)=>
+  `<li class="${x[1]?"done":i===now?"now":""}">${x[1]?'<span class="tick"><svg viewBox="0 0 12 12"><path pathLength="1" d="M2 6.5 4.8 9 10 3"/></svg></span>':""}${x[0]}</li>`).join("")+"</ol>";
+}
 function haggleCard(h){
  const pct=(h.asking_price&&h.current_offer)?Math.max(4,Math.min(100,100*(h.asking_price-h.current_offer)/Math.max(1,h.asking_price-h.floor_price))):4;
  return `<article class="card"><div class="row"><b>👤 ${buyerName(h.buyer_id)}</b>
@@ -193,6 +235,7 @@ function haggleCard(h){
    <div class="price floor"><small>🔒 Seller floor</small><b>${fmt(h.floor_price)}</b></div>
    <div class="price agreed"><small>Agreed</small><b>${fmt(h.agreed_price)}</b></div>
   </div>
+  ${dealSteps(h)}
   <div class="bar"><i style="width:${pct}%"></i></div>
   <div class="barlabels"><span>asking ${fmt(h.asking_price)}</span><span>concession progress</span><span>floor ${fmt(h.floor_price)} — never breached</span></div>
  </article>`;}
@@ -201,7 +244,8 @@ function paymentCard(h){
  return `<article class="card"><div class="row"><b>${buyerName(h.buyer_id)} — ${esc(h.product||"")}</b>
  <span class="badge ${esc(h.payment_status)}">${esc(h.payment_label)}</span></div>
  <div style="margin-top:.4rem">Agreed <b>${fmt(h.agreed_price)}</b> · ref ${esc(h.reference||"—")} · verdict ${esc(h.latest_verdict||"pending")}</div>
- ${va?`<div class="va">🏦 ${esc(va.bank_name)}<br>Account: <b>${esc(va.account_number)}</b> · exact amount ${fmt(va.amount)} · status ${esc(va.status)} · attempts ${va.attempts}</div>`:""}
+ <div class="toolcall" data-status="${esc(h.payment_status)}"><div class="head"><span class="glyph">${h.payment_status==="verified"?"✓":h.payment_status==="flagged"?"!":"◷"}</span><span>verify_payment · ${esc(h.latest_verdict||"pending")}</span><span class="meta">${esc(h.reference||"")}</span></div>
+ ${va?`<div class="va">🏦 ${esc(va.bank_name)}<br>Account: <b>${esc(va.account_number)}</b> · exact amount ${fmt(va.amount)} · status ${esc(va.status)} · attempts ${va.attempts}</div>`:`<div class="va">No virtual account issued yet — exact-amount account appears after agreement.</div>`}</div>
  ${h.seller_notifications.map(n=>`<div class="release" style="color:#eafff2">${esc(n)}</div>`).join("")}
  </article>`;}
 async function load(){
@@ -215,8 +259,11 @@ async function load(){
    <div class="kpi red"><div class="label">🛡️ Fake / wrong payments blocked</div><div class="value">${s.flagged_blocked}</div><div class="note">goods NOT released</div></div>
    <div class="kpi green"><div class="label">✅ Verified &amp; released</div><div class="value">${s.verified_total}</div><div class="note">provider-confirmed, not screenshot</div></div>`;
   const releases=d.haggles.filter(h=>h.payment_status==="verified");
-  document.getElementById("release").innerHTML=releases.length?
-   `<div class="release">✅ RELEASE GOODS: ${releases.map(h=>esc(h.product)+" "+fmt(h.agreed_price)+" ("+buyerName(h.buyer_id)+")").join(" · ")}</div>`:"";
+  const holds=d.haggles.filter(h=>h.payment_status==="flagged");
+  const items=[...releases.map(h=>`<div class="item"><span>✅ <b>Release goods</b> — ${esc(h.product)} ${fmt(h.agreed_price)} (${buyerName(h.buyer_id)})</span><span class="badge verified">provider verified</span></div>`),
+   ...holds.map(h=>`<div class="item hold"><span>🛑 <b>Hold goods</b> — ${esc(h.product||"order")} (${buyerName(h.buyer_id)}): fake/wrong payment blocked</span><span class="badge flagged">do not release</span></div>`)];
+  document.getElementById("release").innerHTML=
+   `<div class="inbox"><h2>📥 Seller decisions (${items.length})</h2>${items.length?items.join(""):'<div class="clear">✓ All clear — no release or hold decisions waiting.</div>'}</div>`;
   document.getElementById("haggles").innerHTML=d.haggles.length?d.haggles.map(haggleCard).join(""):'<div class="empty">No haggles yet — click “Load demo data” or use the chat simulator.</div>';
   document.getElementById("payments").innerHTML=d.payments.length?d.payments.map(paymentCard).join(""):'<div class="empty">No payments yet.</div>';
   document.getElementById("events").innerHTML=d.events.length?d.events.map(e=>
