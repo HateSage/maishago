@@ -124,7 +124,7 @@ Copy `.env.example` and set values in your environment / host settings.
 | `WHATSAPP_TOKEN` | Meta Cloud API access token (live sending only) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Meta phone number ID (live sending only) |
 | `GEMINI_API_KEY` | Optional; enables Gemini rephrasing. Free key from Google AI Studio — add it in Render env, never commit it |
-| `GEMINI_MODEL` | Optional; default `gemini-2.5-flash-lite` |
+| `GEMINI_MODEL` | Optional; default `gemini-3.5-flash-lite` |
 | `MAISHAGO_LLM_API_KEY` | Optional alternative; any OpenAI-compatible provider |
 | `MAISHAGO_LLM_MODEL` / `MAISHAGO_LLM_BASE_URL` | Optional LLM model/endpoint |
 | `MAISHAGO_PAYMENT_PROVIDER` | `auto` (default: Paystack if key set, else mock) / `mock` / `paystack` |

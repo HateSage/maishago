@@ -27,11 +27,11 @@ from .language import numbers_in
 
 logger = logging.getLogger(__name__)
 
-# Fastest model with the most generous free tier quota. The previous
-# default, gemini-2.5-flash, is a thinking model: with a small output
-# cap its thinking tokens could exhaust the budget before any visible
-# text, and free quota is tighter, so replies silently fell back.
-DEFAULT_GEMINI_MODEL = "gemini-2.5-flash-lite"
+# Fastest model with the most generous free tier quota. Root cause of
+# the silent template fallback found 2026-12-19: Google returns HTTP
+# 404 for gemini-2.5-flash and gemini-2.5-flash-lite on new API keys
+# ("no longer available to new users, use models/gemini-3.5-flash-lite").
+DEFAULT_GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 _SYSTEM = (
     "You are MaiShago, a friendly Nigerian shop assistant chatting on "
@@ -150,10 +150,13 @@ class GeminiPhrasing:
                 "generationConfig": {
                     "temperature": 0.7,
                     "maxOutputTokens": 1024,
-                    # Phrasing needs no reasoning. Without this, 2.5
-                    # thinking models can spend the whole output budget
-                    # thinking and return no visible text.
-                    "thinkingConfig": {"thinkingBudget": 0},
+                    # Phrasing needs no reasoning, and thinking tokens
+                    # count against the output budget. Gemini 3 takes
+                    # thinkingLevel, Gemini 2.5 takes thinkingBudget.
+                    "thinkingConfig": (
+                        {"thinkingLevel": "minimal"}
+                        if self.model.startswith("gemini-3")
+                        else {"thinkingBudget": 0}),
                 },
             }
             if self.transport is not None:

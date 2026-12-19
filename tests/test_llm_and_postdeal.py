@@ -20,7 +20,7 @@ class GeminiPhrasingTests(unittest.TestCase):
         out = g.phrase("Let's do ₦42,000.", "english",
                        {"state": "haggling", "recent": []})
         self.assertIn("₦42,000", out)
-        self.assertIn("gemini-2.5-flash", seen["url"])
+        self.assertIn("gemini-3.5-flash-lite", seen["url"])
         self.assertEqual(seen["headers"]["x-goog-api-key"], "test-key")
 
     def test_number_change_falls_back(self):
@@ -120,9 +120,10 @@ class GeminiStatusTests(unittest.TestCase):
         self.assertEqual(g.model, DEFAULT_GEMINI_MODEL)
         out = g.phrase("The sneakers is ₦45,000.", "english")
         self.assertIn("No wahala", out)
-        self.assertIn("gemini-2.5-flash-lite:generateContent", seen["url"])
+        self.assertIn("gemini-3.5-flash-lite:generateContent", seen["url"])
         config = seen["payload"]["generationConfig"]
-        self.assertEqual(config["thinkingConfig"]["thinkingBudget"], 0)
+        self.assertEqual(config["thinkingConfig"]["thinkingLevel"],
+                         "minimal")
         self.assertGreaterEqual(config["maxOutputTokens"], 1024)
         status = llm_status()
         self.assertEqual(status["model"], DEFAULT_GEMINI_MODEL)
