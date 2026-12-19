@@ -176,7 +176,7 @@ def create_app(db_path: str | None = None, payment_provider=None,
 
     @app.get("/chat", response_class=HTMLResponse)
     def chat_window():
-        # Focused buyer chat in its own window, separate from the
+        # Focused buyer chat on its own page (same tab), separate from the
         # landing tiles on /demo.
         return CHAT_HTML
 

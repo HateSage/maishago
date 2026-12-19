@@ -26,13 +26,25 @@ class ProductAndChatWindowTests(unittest.TestCase):
 
     def test_chat_is_its_own_window_separate_from_landing(self):
         landing = self.client.get("/demo").text
-        self.assertIn("Open chat window", landing)
-        self.assertIn('href="/chat" target="_blank"', landing)
+        self.assertIn("Open chat", landing)
+        # Chat is a separate page but opens in the same tab, never a
+        # new tab every time.
+        self.assertIn('href="/chat"', landing)
+        self.assertNotIn('target="_blank"', landing)
         self.assertNotIn('id="phone"', landing)
         chat = self.client.get("/chat")
         self.assertEqual(chat.status_code, 200)
         self.assertIn('id="phone"', chat.text)
-        self.assertIn('id="chips"', chat.text)
+        # No static chips/quick buttons upfront: options are rendered
+        # inside the chat, contextually, after each MaiShago message.
+        self.assertNotIn('id="chips"', chat.text)
+        self.assertNotIn('id="quick"', chat.text)
+        self.assertNotIn('onclick="quick(this)"', chat.text)
+        self.assertNotIn('target="_blank"', chat.text)
+        for needle in ("showOptions", "productOptions",
+                       "haggleOptions", "paymentOptions",
+                       'id="msg"'):  # manual typing stays
+            self.assertIn(needle, chat.text)
         self.assertNotIn("Floor held", chat.text)  # no landing tiles
         self.assertNotIn("---", chat.text)
 
