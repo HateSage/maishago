@@ -237,16 +237,16 @@ class Store:
             state = r["state"]
             if state in ("done", "verified") or verdict == "VERIFIED" \
                     and state == "done":
-                pay_status, pay_label = "verified", "✅ Verified — release goods"
+                pay_status, pay_label = "verified", "Verified, release goods"
             elif state == "flagged":
-                pay_status, pay_label = "flagged", "⚠️ Flagged — do NOT release"
+                pay_status, pay_label = "flagged", "Flagged, do NOT release"
             elif va:
                 pay_status = "va_issued"
-                pay_label = "🏦 Virtual account issued — awaiting exact payment"
+                pay_label = "Virtual account issued, awaiting exact payment"
             elif state in ("quote", "haggling"):
-                pay_status, pay_label = "negotiating", "🤝 Haggling — no payment yet"
+                pay_status, pay_label = "negotiating", "Haggling, no payment yet"
             else:
-                pay_status, pay_label = "none", "—"
+                pay_status, pay_label = "none", "No payment yet"
             entry = {
                 "buyer_id": r["buyer_id"], "state": state,
                 "language": d.get("language") or "english",
@@ -281,8 +281,8 @@ class Store:
                 "level": "ok" if o["verdict"] == "VERIFIED" else "alert",
                 "buyer_id": o["buyer_id"],
                 "text": (f"{'✅ Payment verified' if o['verdict'] == 'VERIFIED' else '⚠️ Payment FLAGGED'}"
-                         f" — {o['product']} ₦{o['agreed_price']:,} "
-                         f"(ref {o['reference'] or '—'})"
+                         f", {o['product']} ₦{o['agreed_price']:,} "
+                         f"(ref {o['reference'] or 'not yet'})"
                          + (" · Release goods" if o["verdict"] == "VERIFIED" else " · Goods NOT released")),
             })
         for m in messages:

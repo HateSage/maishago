@@ -86,3 +86,24 @@ class PostDealTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class VariedFallbackTests(unittest.TestCase):
+    def test_counter_wording_varies_by_round_price(self):
+        from maishago.language import Templates
+        t = Templates()
+        replies = {t.counter("english", p)
+                   for p in (42000, 41000, 40500, 40000)}
+        self.assertGreaterEqual(len(replies), 3)
+        for r in replies:
+            self.assertNotIn("\u2014", r)
+            self.assertNotIn("---", r)
+
+    def test_gemini_output_dash_separators_stripped(self):
+        def transport(url, headers, payload, timeout):
+            return gemini_reply("Good news \u2014 \u20a642,000 works --- deal!")
+        g = GeminiPhrasing("k", transport=transport)
+        out = g.phrase("Good news, \u20a642,000 works.", "english")
+        self.assertNotIn("\u2014", out)
+        self.assertNotIn("---", out)
+        self.assertIn("\u20a642,000", out)

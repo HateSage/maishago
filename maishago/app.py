@@ -27,6 +27,7 @@ logger = logging.getLogger(__name__)
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
+from .llm import get_phrasing_provider
 from .ocr import get_ocr_provider
 from .payments import verify_paystack_signature
 from .store import Store
@@ -143,6 +144,10 @@ def create_app(db_path: str | None = None, payment_provider=None,
     @app.get("/health")
     def health():
         return {"status": "ok", "ocr": ocr.name,
+                "llm": get_phrasing_provider().name,
+                "llm_configured": bool(
+                    os.environ.get("GEMINI_API_KEY", "").strip()
+                    or os.environ.get("MAISHAGO_LLM_API_KEY", "").strip()),
                 "payment_provider": store.payment_provider.name,
                 "twilio_reply_mode": (
                     "messages_api"

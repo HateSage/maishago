@@ -92,3 +92,39 @@ class MonitorTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BentoTemplateTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.client = TestClient(
+            create_app(db_path=os.path.join(self.tmp.name, "t.db")))
+
+    def tearDown(self):
+        self.tmp.cleanup()
+
+    def test_bento_tiles_on_all_pages_no_em_dash(self):
+        for path in ("/", "/demo", "/monitor"):
+            page = self.client.get(path)
+            self.assertEqual(page.status_code, 200)
+            for needle in ("5", "languages", "Floor held",
+                           "Payment verified", "24/7"):
+                self.assertIn(needle, page.text)
+            self.assertNotIn("\u2014", page.text)
+            self.assertNotIn("---", page.text)
+
+    def test_seller_log_conversation_dropdown(self):
+        page = self.client.get("/")
+        self.assertIn("details", page.text)
+        self.assertIn("conv", page.text)
+        self.assertIn("openIds", page.text)
+
+    def test_monitor_refresh_stays_10s(self):
+        page = self.client.get("/monitor")
+        self.assertIn("refresh", page.text)
+        self.assertIn("let n=10", page.text)
+
+    def test_health_reports_llm_status(self):
+        health = self.client.get("/health").json()
+        self.assertIn("llm", health)
+        self.assertIn("llm_configured", health)

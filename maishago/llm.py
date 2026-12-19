@@ -19,16 +19,25 @@ from .language import numbers_in
 
 
 _SYSTEM = (
-    "You are MaiShago, a friendly Nigerian shop assistant on WhatsApp. "
-    "Rephrase the given reply naturally and briefly, in {lang} only, "
-    "using the conversation context if helpful. Keep EVERY number, "
-    "price, account number, name and reference EXACTLY as given. "
-    "Do not add offers, discounts, prices or new information. "
-    "Do not mention AI. Output only the rephrased message."
+    "You are MaiShago, a friendly Nigerian shop assistant chatting on "
+    "WhatsApp. Rephrase the given reply so it sounds like a real person "
+    "texting, in {lang} only. Acknowledge what the buyer just said when "
+    "the context shows it, vary your wording from earlier replies, and "
+    "keep it short and warm. Keep EVERY number, price, account number, "
+    "name and reference EXACTLY as given. Do not add offers, discounts, "
+    "prices or new information. Never use an em dash or three hyphens, "
+    "use commas and full stops instead. Do not mention AI. "
+    "Output only the rephrased message."
 )
 
 
+def _clean(out: str) -> str:
+    """Strip dash separators the owner does not want in chat copy."""
+    return out.replace("\u2014", ",").replace("---", ",").strip()
+
+
 def _valid(out: str, original: str) -> bool:
+    out = _clean(out)
     return bool(out) and numbers_in(out) == numbers_in(original) \
         and len(out) <= len(original) * 2 + 240
 
@@ -40,7 +49,9 @@ def _prompt(text: str, context: dict | None) -> str:
     lines = [f"{m.get('role')}: {m.get('text')}" for m in recent[-4:]]
     return (f"Context: state={context.get('state')}, "
             f"product={context.get('product')}, "
-            f"quantity={context.get('quantity')}\n"
+            f"quantity={context.get('quantity')}, "
+            f"current_price={context.get('current_price')}, "
+            f"agreed_price={context.get('agreed_price')}\n"
             + "\n".join(lines) + f"\n\nReply to rephrase:\n{text}")
 
 
@@ -71,7 +82,7 @@ class GeminiPhrasing:
                 "systemInstruction": {"parts": [
                     {"text": _SYSTEM.format(lang=lang)}]},
                 "contents": [{"parts": [{"text": _prompt(text, context)}]}],
-                "generationConfig": {"temperature": 0.4,
+                "generationConfig": {"temperature": 0.7,
                                      "maxOutputTokens": 300},
             }
             if self.transport is not None:
@@ -84,6 +95,7 @@ class GeminiPhrasing:
             out = data["candidates"][0]["content"]["parts"][0]["text"].strip()
         except Exception:
             return text  # timeout/error -> template, demo never breaks
+        out = _clean(out)
         return out if _valid(out, text) else text
 
 
@@ -109,7 +121,7 @@ class LLMPhrasing:
                     {"role": "system", "content": _SYSTEM.format(lang=lang)},
                     {"role": "user", "content": _prompt(text, context)},
                 ],
-                "temperature": 0.4,
+                "temperature": 0.7,
             }
             if self.transport is not None:
                 data = self.transport(
@@ -127,6 +139,7 @@ class LLMPhrasing:
             out = data["choices"][0]["message"]["content"].strip()
         except Exception:
             return text  # any failure -> template text, demo never breaks
+        out = _clean(out)
         return out if _valid(out, text) else text
 
 

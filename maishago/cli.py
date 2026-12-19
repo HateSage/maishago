@@ -34,7 +34,7 @@ def run_demo(print_fn=print) -> Session:
     """Run the PLAN.md demo end-to-end; returns the finished session."""
     session = Session(buyer_id="demo-buyer", expected_sender=BUYER_NAME)
     print_fn("=" * 62)
-    print_fn("MaiShago demo — haggling + fake-alert shield (English by default)")
+    print_fn("MaiShago demo, haggling + fake-alert shield (English by default)")
     print_fn("Sneakers: asking \u20a645,000 · seller floor \u20a638,000 (secret)")
     print_fn("=" * 62)
     for message in demo_script():
@@ -57,7 +57,7 @@ def run_va_demo(print_fn=print) -> Session:
     by the (mock) provider webhook -> exact amount verified -> release."""
     session = Session(buyer_id="demo-buyer", expected_sender=BUYER_NAME)
     print_fn("=" * 62)
-    print_fn("MaiShago demo — virtual account payment (mock provider)")
+    print_fn("MaiShago demo, virtual account payment (mock provider)")
     print_fn("No screenshot, no alert text: the provider webhook confirms.")
     print_fn("=" * 62)
     for message in demo_script()[:5]:          # haggle to agreement
@@ -69,7 +69,7 @@ def run_va_demo(print_fn=print) -> Session:
     print_fn(f"\n[Mock provider] One-time virtual account {va.account_number} "
              f"issued for exactly \u20a6{va.amount:,} (ref {va.reference})")
 
-    print_fn("\n[Buyer transfers \u20a69,500 — wrong amount]")
+    print_fn("\n[Buyer transfers \u20a69,500, wrong amount]")
     reply = session.simulate_payment(amount=9500)
     print_fn(f"[Provider webhook] MaiShago: {reply.text}")
     assert reply.payment_result.status == "FLAGGED"
