@@ -2,6 +2,10 @@
 
 **MaiShago dey shop, even when you dey sleep.**
 
+**Live demo:** https://maishago.onrender.com/demo (no sign-in) · [Chat](https://maishago.onrender.com/chat) · [Seller monitor](https://maishago.onrender.com/monitor) · [Products](https://maishago.onrender.com/seller) · [Seller log](https://maishago.onrender.com/)
+
+> Free-tier hosting sleeps when idle, so the first load can take up to a minute.
+
 A WhatsApp AI agent for Nigerian online sellers that does the two things
 existing storefront/bookkeeping tools don't:
 
@@ -13,7 +17,7 @@ existing storefront/bookkeeping tools don't:
 3. **Seller monitor** — live dashboard at `/monitor`: active haggles
    (language, asking/floor/current/agreed), virtual-account payment
    status, sales today, flagged-payment count and an events feed,
-   auto-refreshing every 3s. Seeded demo buyers on first open.
+   auto-refreshing every 10s. Seeded demo buyers on first open.
 4. **Virtual account per deal** — on agreement MaiShago issues a
    dedicated virtual account for the agreed amount; the provider
    webhook confirms payment (underpayment flagged, exact payment
@@ -27,7 +31,8 @@ existing storefront/bookkeeping tools don't:
 ## Quick start (local, no WhatsApp needed)
 
 ```bash
-cd ~/workspace/maishago
+git clone https://github.com/HateSage/maishago.git
+cd maishago
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
@@ -44,7 +49,9 @@ python3 -m venv .venv
 
 # 3) Web backend + WhatsApp-style chat simulator + seller log
 .venv/bin/python -m maishago serve          # http://127.0.0.1:8000
-#    /demo    -> chat simulator (works offline, judge-proof)
+#    /demo    -> demo landing page
+#    /chat    -> buyer chat (minimal tap selections, typing always works)
+#    /seller  -> seller products: add/edit/delete, asking price, secret floor, stock count
 #    /monitor -> seller monitoring dashboard (live haggles, floor,
 #                virtual-account status, sales today, events; seeds
 #                labelled demo buyers on first open of an empty DB,
@@ -70,7 +77,7 @@ with zero dependencies — the demo and core tests run on a bare Python 3.10+.
 5. Buyer sends a **fake alert** (₦9,500, wrong sender) → ⚠️ **FLAGGED**, goods not released.
 6. Buyer sends the **correct alert** → ✅ **VERIFIED**, seller notified: *"Release goods."*
 
-The web simulator at `/demo` has one-tap buttons for every step.
+The web demo at `/demo` links to the buyer chat at `/chat`, with minimal tap selections at each step (typing always works). Sellers manage products and stock at `/seller`; stock decrements only on a verified payment.
 
 ## Architecture
 
@@ -134,9 +141,10 @@ Copy `.env.example` and set values in your environment / host settings.
 | `PAYSTACK_SUBACCOUNT` | Optional subaccount code to settle/split into |
 | `PAYSTACK_CUSTOMER_EMAIL_DOMAIN` | Optional; order-scoped buyer emails `<reference>@domain` |
 
-Deployment configs are included but **nothing is deployed**: `Dockerfile`
-and `render.yaml` (Render/Railway-style). Note the SQLite file needs a
-persistent disk in production, or swap `store.py` for Postgres.
+The public demo is deployed on Render from this repo (`render.yaml`;
+`Dockerfile` also included). Note the SQLite file needs a persistent
+disk in production, or swap `store.py` for Postgres; on the free tier
+seller-added products reset when the host restarts.
 
 ## Paystack virtual accounts (go-live checklist)
 
@@ -172,7 +180,7 @@ flagged for refund to the buyer; underpayment, flagged, goods stay
 put, and the buyer can still pay the full amount. Duplicate webhooks are
 idempotent; a second different payment to a settled account flags.
 
-## WhatsApp setup (what Abdullahi must do)
+## WhatsApp setup
 
 ### Option A — Twilio WhatsApp sandbox (fastest to get running)
 1. Create a free Twilio account, open **Messaging → Try it out → WhatsApp sandbox**.
@@ -219,13 +227,32 @@ Until then everything runs locally: CLI demo, web simulator, seller log.
   WhatsApp image-media download also needs `WHATSAPP_TOKEN` configured.
 - **Hausa/Yoruba templates** are simple functional phrasing and should get
   a native-speaker review; language detection is marker-based, not a model.
-- **One seller, seeded catalogue** (sneakers ₦45,000/₦38,000 floor, ankara,
-  earbuds, phone case). Multi-seller onboarding is future work.
+- **One seller** with a seeded catalogue (sneakers ₦45,000/₦38,000 floor,
+  ankara, earbuds, phone case); the seller can add/edit products and stock
+  at `/seller`. Multi-seller onboarding is future work.
 - Without Paystack keys, demo bank details are placeholders from the
   mock provider (`MockPay Virtual Bank (demo)`, random 10-digit number
   per deal). With keys, real DVAs are issued per order (see the
   go-live checklist and the per-customer/cap caveats there).
-- Nothing is deployed, and no live payment has been taken yet.
+- The web demo is deployed (link above) with the mock payment provider;
+  no live payment has been taken yet, and WhatsApp replies need the
+  Twilio or Meta credentials described above.
+
+## AI tools and open source used
+
+- **AI agents/tools:** Muse (Meta AI) for building, testing and reviewing
+  the code, with every change checked against the test suite and the live
+  demo; Google Gemini (`gemini-3.5-flash-lite`, optional, env-key gated)
+  only rephrases replies in the running app. Prices, floor, stock and
+  payment verdicts are decided in code before any phrasing, and numbers in
+  rephrased text are validated, with template fallback on any failure.
+- **Open-source libraries:** FastAPI, Uvicorn, python-multipart and Pillow
+  (see `requirements.txt`); pytest and httpx for tests. Optional OCR uses
+  pytesseract plus the tesseract binary when installed.
+- **Design assets:** individual inline SVG icons from the Neat Icons free
+  set (commercial use allowed, set not redistributed), and seller-monitor
+  UI patterns adapted from AffectUI free MIT components
+  (github.com/flohoeller/affectui). No copied site content or templates.
 
 ## Tests
 
