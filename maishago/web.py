@@ -217,11 +217,6 @@ CHAT_HTML = """<!DOCTYPE html>
  .bubble{max-width:86%;padding:.45rem .65rem;border-radius:12px;white-space:pre-wrap;line-height:1.38;font-size:.9rem;box-shadow:0 1px 2px #10182814}
  .buyer{align-self:flex-end;background:#d9f2e3}.maishago{align-self:flex-start;background:#fff}
  .note{align-self:center;background:#fef0c7;font-size:.86em;text-align:center}
- .options{align-self:flex-start;display:flex;gap:.35rem;flex-wrap:wrap;max-width:92%;padding:.1rem 0 .25rem}
- .options button{padding:.34rem .62rem;font-size:.79rem;background:#e6f4ef;color:#00775c;border:1px solid #bfe3d4}
- .options button:hover{background:#d3ecdf}
- .options button.dark{background:#101828;color:#fff;border-color:#101828}
- .options button:disabled{background:#eaecf0;color:#98a2b3;border-color:#eaecf0;cursor:not-allowed}
  #bar{display:flex;gap:.4rem;padding:.45rem;background:#fff;border-top:1px solid #eaecf0}
  #msg{flex:1;border:1px solid #d0d5dd;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
  #send{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -243,77 +238,51 @@ const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
 function add(text, cls){const d=document.createElement("div");d.className="bubble "+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");
  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;}
-function clearOptions(){chat.querySelectorAll(".options").forEach(e=>e.remove());}
-// Options live inside the chat, under the latest MaiShago message, and
-// only appear when they fit the moment: products after the welcome,
-// haggle offers after a price quote, payment options after agreement.
-// Picking one, or typing your own message, clears them.
-function showOptions(items){
- clearOptions();
- if(!items.length) return;
- const box=document.createElement("div");box.className="options";
- items.forEach(it=>{
-  const b=document.createElement("button");
-  b.textContent=it.label;
-  if(it.dark) b.className="dark";
-  b.disabled=!!it.disabled;
-  b.onclick=()=>{clearOptions();it.action();};
-  box.appendChild(b);});
- chat.appendChild(box);chat.scrollTop=chat.scrollHeight;
-}
-async function productOptions(){
+// Options are listed as text inside MaiShago messages. The customer
+// reads the prices and types their own decision, no option buttons.
+async function productListText(){
  const ps=await (await fetch("/api/products")).json();
- showOptions(ps.map(p=>({
-  label:p.stock>0?`${p.name} · ${fmt(p.asking_price)} · ${p.stock} in stock`:`${p.name} · out of stock`,
-  dark:true, disabled:p.stock<=0,
-  action:()=>post(`How much is the ${p.name}?`)})));
+ if(!ps.length) return "The shop is empty right now. The seller can add products.";
+ return "Here is what is in the shop:\\n"+ps.map(p=>p.stock>0
+  ? `- ${p.name}: ${fmt(p.asking_price)}, ${p.stock} in stock`
+  : `- ${p.name}: out of stock`).join("\\n")
+  +"\\nType the one you want, for example: How much are the sneakers?";
 }
-function haggleOptions(price){
- const round500=n=>Math.max(500,Math.round(n/500)*500);
- const offers=[...new Set([0.7,0.8,0.9].map(f=>round500(price*f)))]
-  .filter(n=>n<price);
- showOptions([
-  ...offers.map(n=>({label:`I can pay ${fmt(n)}`,
-   action:()=>post(`I can pay ${fmt(n)}`)})),
-  {label:`Okay, ${fmt(price)}. I will pay now`,
-   action:()=>post(`Okay, ${fmt(price)}. I will pay now`)}]);
+async function showProducts(){add(await productListText(),"maishago");}
+function haggleText(price){
+ return `The price is ${fmt(price)}. Type your offer, for example: I can pay ${fmt(Math.max(500,Math.round(price*0.8/500)*500))}. Or type: Okay, ${fmt(price)}. I will pay now`;
 }
-function paymentOptions(){
- showOptions([
-  {label:`Pay ${fmt(lastAgreed)} to virtual account`,action:()=>payVA()},
-  {label:"Pay \\u20a69,500 to virtual account",action:()=>payVA(9500)},
-  {label:"Overpay agreed amount",action:payOver},
-  {label:"Send fake alert",action:sendFake},
-  {label:"Send correct alert",action:sendReal},
-  {label:"Reset chat",action:resetChat}]);
+function paymentText(){
+ return `To pay, transfer ${fmt(lastAgreed)} to the virtual account above. In this demo, type one of these:\\n- pay agreed amount\\n- pay 9500 (underpayment test)\\n- overpay agreed amount\\n- send fake alert\\n- send correct alert\\n- reset chat`;
 }
-function doneOptions(){
- showOptions([
-  {label:"Buy something else",dark:true,action:()=>{
-    add("What else would you like? Pick one, or type it.","maishago");
-    productOptions();}},
-  {label:"Reset chat",action:resetChat}]);
+function doneText(){
+ return "Type buy something else to see the shop list again, or reset chat to start over.";
 }
 function show(d){
  add(d.reply,"maishago");
  if(d.agreed_price) lastAgreed=d.agreed_price;
  if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
- // Contextual next steps, matched to where the deal actually is.
- if(d.verdict==="VERIFIED"||d.state==="done"||d.state==="verified") doneOptions();
- else if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") paymentOptions();
- else if((d.state==="quote"||d.state==="haggling")&&d.price) haggleOptions(d.price);
- else productOptions();
+ if(d.verdict==="VERIFIED"||d.state==="done"||d.state==="verified") add(doneText(),"maishago");
+ else if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") add(paymentText(),"maishago");
+ else if((d.state==="quote"||d.state==="haggling")&&d.price) add(haggleText(d.price),"maishago");
+ else showProducts();
 }
 async function post(message){
- clearOptions();
  add(message,"buyer");
+ const cmd=message.trim().toLowerCase();
+ if(cmd==="reset chat"||cmd==="reset"){resetChat();return;}
+ if(cmd==="buy something else"||cmd==="what else"||cmd==="show products"){showProducts();return;}
+ if(lastAgreed&&(cmd==="pay agreed amount"||cmd==="pay agreed")){payVA();return;}
+ if(lastAgreed&&cmd==="pay 9500"){payVA(9500);return;}
+ if(lastAgreed&&cmd.startsWith("overpay")){payOver();return;}
+ if(lastAgreed&&cmd==="send fake alert"){sendFake();return;}
+ if(lastAgreed&&cmd==="send correct alert"){sendReal();return;}
  const r = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({buyer_id:buyerId,message,expected_sender:"Chinedu Okafor"})});
  show(await r.json());
 }
 function send(){const v=input.value.trim();if(!v)return;input.value="";post(v);}
 async function payVA(amount){
- clearOptions();
  add(amount ? `Transferring ${fmt(amount)} to the virtual account...`
             : "Transferring the agreed amount to the virtual account...","buyer");
  const r = await fetch("/api/simulate-payment",{method:"POST",
@@ -326,8 +295,8 @@ function sendFake(){post(`Credit Alert: \\u20a69,500.00 received from EMEKA FRAU
 function sendReal(){post(`Credit Alert: ${fmt(lastAgreed||39500)}.00 received from CHINEDU OKAFOR via GTBank on ${stamp()}. Ref: FT${Date.now()}`);}
 function resetChat(){buyerId="demo-"+Math.random().toString(36).slice(2,9);lastAgreed=null;chat.innerHTML="";greet();}
 function greet(){
- add("Welcome! This is MaiShago. Pick a product, ask me for a price, or type your own haggle. I reply in English unless you write in Pidgin, Hausa, Yoruba or Igbo. No screenshot releases goods, payment must verify first.","maishago");
- productOptions();
+ add("Welcome! This is MaiShago. I reply in English unless you write in Pidgin, Hausa, Yoruba or Igbo. No screenshot releases goods, payment must verify first.","maishago");
+ showProducts();
 }
 input.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
 const wanted=new URLSearchParams(location.search).get("product");
