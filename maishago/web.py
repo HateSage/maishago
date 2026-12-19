@@ -239,8 +239,8 @@ let lastAgreed = null;
 const chat = document.getElementById("chat"), input = document.getElementById("msg");
 const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
 function add(text, cls){const d=document.createElement("div");d.className="bubble "+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
-function stamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");
- return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function stamp(){const p=Object.fromEntries(new Intl.DateTimeFormat("en-GB",{timeZone:"Africa/Lagos",day:"2-digit",month:"2-digit",year:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).formatToParts(new Date()).map(x=>[x.type,x.value]));
+ return `${p.day}/${p.month}/${p.year} ${p.hour}:${p.minute}`;}
 // Minimal tap selections, one small chip row at a time, matched to
 // where the buyer is: products after welcome, haggle after a quote,
 // pay options after agreement. Typing always works too.

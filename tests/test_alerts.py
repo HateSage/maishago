@@ -1,9 +1,9 @@
 import os
 import tempfile
 import unittest
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
-from maishago.alerts import AlertChecker, parse_alert
+from maishago.alerts import AlertChecker, lagos_now, parse_alert
 from maishago.cli import run_demo
 
 NOW = datetime(2026, 12, 13, 12, 55)
@@ -63,6 +63,27 @@ class CheckerTests(unittest.TestCase):
         v = self.check(alert(), checker)
         self.assertEqual(v.status, "FLAGGED")
         self.assertTrue(any("already been used" in r for r in v.reasons))
+
+    def test_wat_alert_not_future_on_utc_server(self):
+        # Regression: buyer in Nigeria stamps 08:18 WAT while the
+        # Render server clock reads 07:18 UTC. The checker must
+        # compare in Africa/Lagos time, not server time.
+        checker = AlertChecker()
+        v = checker.check(
+            alert(when=datetime(2026, 12, 19, 8, 18)),
+            expected_amount=39500, expected_sender="Chinedu Okafor",
+            now=datetime(2026, 12, 19, 7, 18, tzinfo=timezone.utc))
+        self.assertTrue(v.verified, v.reasons)
+
+    def test_genuinely_future_alert_still_flagged(self):
+        v = self.check(alert(when=NOW + timedelta(hours=2)))
+        self.assertEqual(v.status, "FLAGGED")
+        self.assertTrue(any("future" in r for r in v.reasons))
+
+    def test_lagos_now_is_utc_plus_one(self):
+        delta = lagos_now() - datetime.now(timezone.utc).replace(tzinfo=None)
+        self.assertTrue(timedelta(minutes=55) < delta
+                        < timedelta(minutes=65), delta)
 
     def test_stale_alert_flagged(self):
         v = self.check(alert(when=NOW - timedelta(days=3)))

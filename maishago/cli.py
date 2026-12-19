@@ -4,6 +4,7 @@ from __future__ import annotations
 import argparse
 from datetime import datetime
 
+from .alerts import lagos_now
 from .engine import Session
 
 BUYER_NAME = "Chinedu Okafor"
@@ -14,7 +15,7 @@ def _stamp(now: datetime) -> str:
 
 
 def demo_script(now: datetime | None = None) -> list[str]:
-    now = now or datetime.now()
+    now = now or lagos_now()
     return [
         "How much are the sneakers?",
         "I can pay 30k",

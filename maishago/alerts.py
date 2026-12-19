@@ -14,7 +14,25 @@ import os
 import re
 import threading
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
+
+try:
+    from zoneinfo import ZoneInfo
+
+    LAGOS_TZ = ZoneInfo("Africa/Lagos")
+except Exception:  # no tzdata on the host; Lagos is UTC+1, no DST
+    LAGOS_TZ = timezone(timedelta(hours=1), "WAT")
+
+
+def lagos_now() -> datetime:
+    """Current Nigeria (Africa/Lagos) wall-clock time, naive.
+
+    Bank alert timestamps are Nigerian local time with no offset, so
+    they must be compared against Lagos time, not the server clock
+    (Render runs UTC, an hour behind, which made fresh alerts look
+    dated in the future).
+    """
+    return datetime.now(LAGOS_TZ).replace(tzinfo=None)
 
 KNOWN_BANKS = (
     "GTBank", "Guaranty Trust", "Access Bank", "FirstBank", "First Bank",
@@ -182,7 +200,10 @@ class AlertChecker:
               now: datetime | None = None) -> Verdict:
         alert = (parse_alert(alert_or_text)
                  if isinstance(alert_or_text, str) else alert_or_text)
-        now = now or datetime.now()
+        if now is None:
+            now = lagos_now()
+        elif now.tzinfo is not None:
+            now = now.astimezone(LAGOS_TZ).replace(tzinfo=None)
         reasons: list[str] = []
 
         excess = (alert.amount - expected_amount

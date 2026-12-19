@@ -6,7 +6,7 @@ import sqlite3
 import threading
 from datetime import datetime, timezone
 
-from .alerts import AlertChecker
+from .alerts import AlertChecker, lagos_now
 from .engine import Product, Session, default_catalogue
 from .llm import get_phrasing_provider
 from .payments import get_payment_provider
@@ -446,7 +446,7 @@ class Store:
                 "SELECT buyer_id FROM conversations")}
         if any(b.startswith("demo-monitor-") for b in existing):
             return {"seeded": False, "reason": "demo data already present"}
-        stamp = datetime.now().strftime("%d/%m/%Y %H:%M")
+        stamp = lagos_now().strftime("%d/%m/%Y %H:%M")
         scripts = [
             # English (default), sneakers: full haggle -> VA -> wrong flagged -> exact verified
             ("demo-monitor-chinedu", "Chinedu Okafor",
