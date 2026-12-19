@@ -41,6 +41,8 @@ class Product:
     def __post_init__(self):
         if self.floor_price <= 0 or self.asking_price < self.floor_price:
             raise ValueError("need 0 < floor_price <= asking_price")
+        if self.stock < 0:
+            raise ValueError("stock cannot be negative")
         if not self.aliases:
             self.aliases = (self.name.lower(),)
 
@@ -241,15 +243,20 @@ class Session:
     def catalogue_lines(self) -> str:
         return "\n".join(
             f"- {p.name}: {money(p.asking_price)}"
-            + ("" if p.stock > 0 else " (out of stock)")
+            + (f" ({p.stock} in stock)" if p.stock > 0
+               else " (out of stock)")
             for p in self.catalogue)
 
     def _find_product(self, text: str) -> Product | None:
+        # Longest alias wins, so a seller product like "phone case cover"
+        # is not shadowed by a shorter built in alias like "case".
         low = text.lower()
+        best, best_len = None, 0
         for product in self.catalogue:
-            if any(alias in low for alias in product.aliases):
-                return product
-        return None
+            for alias in product.aliases:
+                if alias and alias in low and len(alias) > best_len:
+                    best, best_len = product, len(alias)
+        return best
 
     @property
     def product_label(self) -> str:
@@ -330,14 +337,23 @@ class Session:
         self.virtual_account = None
 
     def _quote(self, product: Product, quantity: int = 1) -> Reply:
+        if product.stock <= 0:
+            self._reset_for_new_product()
+            self._set_state(State.GREETING)
+            return self._say(self.templates.out_of_stock(
+                self.language, product.name, self.catalogue_lines()))
         self._reset_for_new_product()
         self.product = product
-        self.quantity = max(1, min(int(quantity), product.stock or int(quantity)))
+        wanted = max(1, int(quantity))
+        self.quantity = min(wanted, product.stock)
         self.current_offer = self.asking_total
         self._set_state(State.QUOTE)
-        return self._say(self.templates.quote(
+        text = self.templates.quote(
             self.language, product.name, self.current_offer,
-            quantity=self.quantity, unit_price=product.asking_price))
+            quantity=self.quantity, unit_price=product.asking_price)
+        if wanted > product.stock:
+            text += self.templates.only_left(self.language, product.stock)
+        return self._say(text)
 
     def _handle_offer(self, offer: int) -> Reply:
         self.last_buyer_offer = offer

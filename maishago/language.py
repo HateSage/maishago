@@ -267,6 +267,25 @@ class Templates:
             "yoruba": f"Mi o ni yen ninu ile itaja. Eyi ni ohun ti o wa:\n{catalogue_lines}",
         }[lang]
 
+    def out_of_stock(self, lang: str, product: str,
+                     catalogue_lines: str) -> str:
+        return {
+            "pidgin": f"Sorry, {product} don finish for shop, e no dey stock now. Na wetin dey available be this:\n{catalogue_lines}",
+            "english": f"Sorry, {product} is out of stock right now. Here is what is available:\n{catalogue_lines}",
+            "hausa": f"Yi hakuri, {product} ya kare, babu shi a stock yanzu. Ga abin da ake da shi:\n{catalogue_lines}",
+            "igbo": f"Ndo, {product} agwula, o dighi na stock ugbu a. Nke a bu ihe di:\n{catalogue_lines}",
+            "yoruba": f"E ma binu, {product} ti tan, ko si ni stock bayi. Eyi ni ohun ti o wa:\n{catalogue_lines}",
+        }[lang]
+
+    def only_left(self, lang: str, stock: int) -> str:
+        return {
+            "pidgin": f" Na only {stock} remain for stock, so na that quantity I fit sell you.",
+            "english": f" Only {stock} left in stock, so that is the most I can sell you.",
+            "hausa": f" Guda {stock} kawai ya rage a stock, shi ne mafi yawan da zan iya sayar maka.",
+            "igbo": f" Naanị {stock} fọdụrụ na stock, nke ahụ bụ ihe kacha m nwere ike ire gị.",
+            "yoruba": f" {stock} pere ni o ku ni stock, iyẹn ni pupo ti mo le ta fun ọ.",
+        }[lang]
+
     def deal_pending(self, lang: str, price: int) -> str:
         p = money(price)
         return {

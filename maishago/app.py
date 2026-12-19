@@ -31,7 +31,8 @@ from .llm import get_phrasing_provider, llm_status
 from .ocr import get_ocr_provider
 from .payments import verify_paystack_signature
 from .store import Store
-from .web import DEMO_CHAT_HTML, MONITOR_HTML, SELLER_LOG_HTML
+from .web import (CHAT_HTML, DEMO_CHAT_HTML, MONITOR_HTML,
+                  SELLER_LOG_HTML, SELLER_PRODUCTS_HTML)
 
 
 def _reply_payload(buyer_id: str, reply) -> dict:
@@ -173,6 +174,16 @@ def create_app(db_path: str | None = None, payment_provider=None,
     def demo_chat():
         return DEMO_CHAT_HTML
 
+    @app.get("/chat", response_class=HTMLResponse)
+    def chat_window():
+        # Focused buyer chat in its own window, separate from the
+        # landing tiles on /demo.
+        return CHAT_HTML
+
+    @app.get("/seller", response_class=HTMLResponse)
+    def seller_products():
+        return SELLER_PRODUCTS_HTML
+
     @app.get("/monitor", response_class=HTMLResponse)
     def monitor():
         return MONITOR_HTML
@@ -192,10 +203,49 @@ def create_app(db_path: str | None = None, payment_provider=None,
     def monitor_seed():
         return store.seed_demo()
 
+    def _product_payload(p):
+        return {"name": p.name, "asking_price": p.asking_price,
+                "floor_price": p.floor_price, "stock": p.stock,
+                "aliases": list(p.aliases)}
+
     @app.get("/api/products")
     def products():
-        return [{"name": p.name, "asking_price": p.asking_price,
-                 "stock": p.stock} for p in store.catalogue()]
+        return [_product_payload(p) for p in store.catalogue()]
+
+    @app.post("/api/products", status_code=201)
+    async def add_product(request: Request):
+        body = await request.json()
+        try:
+            product = store.add_product(
+                body.get("name"), body.get("asking_price"),
+                body.get("floor_price"), body.get("stock", 0),
+                aliases=body.get("aliases"))
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        return _product_payload(product)
+
+    @app.put("/api/products/{name}")
+    async def update_product(name: str, request: Request):
+        body = await request.json()
+        try:
+            product = store.update_product(
+                name, asking_price=body.get("asking_price"),
+                floor_price=body.get("floor_price"),
+                stock=body.get("stock"), aliases=body.get("aliases"),
+                new_name=body.get("new_name"))
+        except ValueError as exc:
+            return JSONResponse({"detail": str(exc)}, status_code=400)
+        if product is None:
+            return JSONResponse({"detail": "product not found"},
+                                status_code=404)
+        return _product_payload(product)
+
+    @app.delete("/api/products/{name}")
+    def delete_product(name: str):
+        if not store.delete_product(name):
+            return JSONResponse({"detail": "product not found"},
+                                status_code=404)
+        return {"deleted": name}
 
     @app.get("/api/conversations")
     def conversations():

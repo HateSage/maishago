@@ -60,7 +60,9 @@ def _nav(active: str) -> str:
     return (
         '<nav><div class="brand"><span class="mark">' + _BAG + '</span>'
         ' MaiShago</div><div class="links">'
-        f'<a href="/demo"{cls("demo")}>Demo chat</a>'
+        f'<a href="/demo"{cls("demo")}>Demo</a>'
+        f'<a href="/chat" target="_blank" rel="noopener"{cls("chat")}>Chat window</a>'
+        f'<a href="/seller"{cls("seller")}>Products</a>'
         f'<a href="/monitor"{cls("monitor")}>Seller monitor</a>'
         f'<a href="/"{cls("log")}>Seller log</a>'
         '</div></nav>')
@@ -144,14 +146,70 @@ async function load(){
 load(); setInterval(load, 10000);
 </script></body></html>"""
 
-DEMO_CHAT_HTML = """<!DOCTYPE html>
+LANDING_HTML = """<!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MaiShago Demo Chat</title>
+<title>MaiShago Demo</title>
 <style>""" + _BENTO_CSS + """
- .layout{display:grid;grid-template-columns:1fr 420px;gap:.5rem;align-items:start}
- @media(max-width:980px){.layout{grid-template-columns:1fr}}
- #phone{background:#fff;border-radius:18px;box-shadow:0 6px 24px #1018281f;overflow:hidden;display:flex;flex-direction:column;height:min(620px,88dvh)}
+ .steps{display:grid;grid-template-columns:repeat(3,1fr);gap:.5rem;margin-bottom:.5rem}
+ @media(max-width:700px){.steps{grid-template-columns:1fr}}
+ .steps .tile h2{margin:.05rem 0 .2rem;font-size:.92rem}
+ .steps .tile p{margin:0}
+ .openchat{display:flex;flex-wrap:wrap;gap:.5rem;align-items:center;justify-content:space-between}
+ .openchat h2{margin:.05rem 0 .2rem;font-size:1rem}
+ .bigbtn{display:inline-block;background:#008069;color:#fff;text-decoration:none;border-radius:999px;padding:.6rem 1.1rem;font-weight:900;font-size:.95rem}
+ .bigbtn:hover{background:#00775c}
+ .prods{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:.5rem}
+ .prod{background:#fff;border-radius:14px;padding:.7rem .8rem;box-shadow:0 1px 4px #10182812}
+ .prod b{font-size:.95rem}.prod .price{font-size:1.15rem;font-weight:900;margin:.25rem 0}
+ .prod .row{display:flex;justify-content:space-between;align-items:center;gap:.4rem;margin-top:.45rem}
+ .prod a{font-size:.82rem}
+ .badge.out{background:#fde8e8;color:#b42318}.badge.low{background:#fef0c7;color:#93370d}
+ h2.sec{margin:.6rem 0 .45rem;font-size:1rem}
+</style></head><body><div class="wrap">
+""" + _nav("demo") + _hero(
+    "Haggles like you. Never below your floor.",
+    "Buyers chat in Pidgin, Hausa, Yoruba, Igbo or English. MaiShago "
+    "negotiates within your floor and verifies payment before goods "
+    "release.") + """
+<div class="tile openchat" style="margin-bottom:.5rem">
+ <div><h2>Try the live haggle</h2>
+ <p>The chat opens in its own window, like a buyer messaging your shop.</p></div>
+ <a class="bigbtn" href="/chat" target="_blank" rel="noopener">Open chat window</a>
+</div>
+<div class="steps">
+ <div class="tile"><h2>1. Buyer haggles</h2><p>English by default. Pidgin, Hausa, Yoruba and Igbo when the buyer writes that way.</p></div>
+ <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time virtual account for the agreed amount.</p></div>
+ <div class="tile"><h2>3. Verified, then release</h2><p>Underpayment or a fake alert gets flagged and goods stay put. Overpayment verifies and the excess is flagged for refund. Stock drops only after verified payment.</p></div>
+</div>
+<h2 class="sec">In the shop now</h2>
+<div class="prods" id="prods">Loading products...</div>
+<footer>Built with FastAPI · Gemini phrasing · WhatsApp ready · mock virtual account, no real money moves. Seller? <a href="/seller">Add products and stock</a>.</footer>
+</div>
+<script>
+const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+async function load(){
+ const ps=await (await fetch("/api/products")).json();
+ document.getElementById("prods").innerHTML=ps.length?ps.map(p=>`
+  <div class="prod"><b>${esc(p.name)}</b>
+  <div class="price">${fmt(p.asking_price)}</div>
+  <span class="badge ${p.stock===0?"out":p.stock<=2?"low":""}">${p.stock===0?"Out of stock":p.stock+" in stock"}</span>
+  <div class="row">${p.stock>0?`<a href="/chat?product=${encodeURIComponent(p.name)}" target="_blank" rel="noopener">Haggle in chat window</a>`:"<span></span>"}</div>
+  </div>`).join(""):"<div class='prod'>No products yet. The seller can add some.</div>";
+}
+load();
+</script></body></html>"""
+
+DEMO_CHAT_HTML = LANDING_HTML
+
+CHAT_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaiShago Chat</title>
+<style>""" + _BENTO_CSS + """
+ .wrap{max-width:600px}
+ #phone{background:#fff;border-radius:18px;box-shadow:0 6px 24px #1018281f;overflow:hidden;display:flex;flex-direction:column;height:min(760px,calc(100dvh - 92px))}
  #phone header{background:#008069;color:#fff;padding:.6rem .8rem}
  #phone header b{font-size:.98rem} #phone header small{display:block;opacity:.9;margin-top:.1rem;line-height:1.35;font-size:.8rem}
  #phone header a{color:#c8f7d4}
@@ -160,87 +218,185 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
  .buyer{align-self:flex-end;background:#d9f2e3}.maishago{align-self:flex-start;background:#fff}
  .note{align-self:center;background:#fef0c7;font-size:.86em;text-align:center}
  #cta{padding:.4rem .65rem;background:#fff8e6;color:#93370d;font-size:.8rem;text-align:center}
- #quick{padding:.4rem .5rem;background:#fff;display:flex;gap:.4rem;flex-wrap:wrap;border-top:1px solid #eaecf0}
+ #chips{padding:.45rem .5rem 0;background:#fff;display:flex;gap:.35rem;flex-wrap:wrap}
+ #chips button{padding:.32rem .6rem;font-size:.78rem;background:#101828}
+ #chips button:disabled{background:#eaecf0;color:#98a2b3;cursor:not-allowed}
+ #quick{padding:.4rem .5rem;background:#fff;display:flex;gap:.4rem;flex-wrap:wrap}
  #quick button{padding:.3rem .55rem;font-size:.78rem;background:#e6f4ef;color:#00775c}
  #quick button:hover{background:#d3ecdf}
  #bar{display:flex;gap:.4rem;padding:.45rem;background:#fff;border-top:1px solid #eaecf0}
  #msg{flex:1;border:1px solid #d0d5dd;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
  #send{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
- .steps{display:grid;gap:.5rem}
- @media(max-width:980px){.steps{grid-template-columns:1fr 1fr}} @media(max-width:520px){.steps{grid-template-columns:1fr 1fr;gap:.4rem}.steps .tile p{font-size:.8rem}}
- .steps .tile h2{margin:.05rem 0 .2rem;font-size:.92rem}
- .steps .tile p{margin:0}
 </style></head><body><div class="wrap">
-""" + _nav("demo") + _hero(
-    "Haggles like you. Never below your floor.",
-    "Buyers chat in Pidgin, Hausa, Yoruba, Igbo or English. MaiShago "
-    "negotiates within your floor and verifies payment before goods "
-    "release. Try the live haggle below.") + """
-<div class="layout">
- <div class="steps">
-  <div class="tile"><h2>1. Buyer haggles</h2><p>English by default. Pidgin, Hausa, Yoruba and Igbo when the buyer writes that way.</p></div>
-  <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time virtual account for the agreed amount.</p></div>
-  <div class="tile"><h2>3. Verified, then release</h2><p>Underpayment or a fake alert gets flagged and goods stay put. Overpayment verifies and the excess is flagged for refund. Only a verified payment releases goods.</p></div>
+""" + _nav("chat") + """
+<div id="phone">
+ <header><b>""" + _BAG + """ MaiShago</b><small>online, haggles for you, holds your floor, verifies payment before release · <a href="/monitor" target="_blank" rel="noopener">seller monitor</a></small></header>
+ <div id="chat"></div>
+ <div id="cta"><b>Pick a product or type your haggle.</b> No screenshot releases goods, payment must verify first.</div>
+ <div id="chips"></div>
+ <div id="quick">
+  <button onclick="quick(this)">I can pay 30k</button>
+  <button onclick="quick(this)">35k is my last price</button>
+  <button onclick="quick(this)">Let's do 38k</button>
+  <button onclick="quick(this)">Okay, 39,500. I will pay now</button>
+  <button onclick="quick(this)">Abeg, how much be the sneakers?</button>
+  <button onclick="quick(this)">Sannu, nawa ne sneakers din?</button>
+  <button onclick="payVA(9500)">Pay ₦9,500 to virtual account</button>
+  <button onclick="payVA()">Pay agreed amount to virtual account</button>
+  <button onclick="payOver()">Overpay agreed amount</button>
+  <button onclick="sendFake()">Send fake alert</button>
+  <button onclick="sendReal()">Send correct alert</button>
+  <button onclick="resetChat()">Reset chat</button>
  </div>
- <div id="phone">
-  <header><b>""" + _BAG + """ MaiShago</b><small>online, haggles for you, holds your floor, verifies payment before release · <a href="/monitor">open seller monitor</a></small></header>
-  <div id="chat"></div>
-  <div id="cta"><b>Try a haggle in 10 seconds.</b> Tap a starter below. No screenshot releases goods, payment must verify first.</div>
-  <div id="quick">
-   <button onclick="quick(this)">How much are the sneakers?</button>
-   <button onclick="quick(this)">I can pay 30k</button>
-   <button onclick="quick(this)">I need 10 Ankara fabrics</button>
-   <button onclick="quick(this)">35k is my last price</button>
-   <button onclick="quick(this)">Let's do 38k</button>
-   <button onclick="quick(this)">Okay, 39,500. I will pay now</button>
-   <button onclick="quick(this)">Abeg, how much be the sneakers?</button>
-   <button onclick="quick(this)">Sannu, nawa ne sneakers din?</button>
-   <button onclick="payVA(9500)">Pay ₦9,500 to virtual account</button>
-   <button onclick="payVA()">Pay agreed amount to virtual account</button>
-   <button onclick="payVA(45000)">Pay \u20a645,000, overpay</button>
-   <button onclick="sendFake()">Send fake alert</button>
-   <button onclick="sendReal()">Send correct alert</button>
-   <button onclick="resetChat()">Reset demo</button>
-  </div>
-  <div id="bar"><input id="msg" placeholder="Type a message..." autocomplete="off">
-  <button id="send" onclick="send()" aria-label="Send message"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.54 6.5c1.02-2.45.41-3.06-2.04-2.04L7.41 8.66C4.32 9.95 4.33 11.03 7.43 12.27l2.6 1.04c.36.14.56.34.7.7l1.04 2.6c1.24 3.1 2.32 3.11 3.61.02l3.16-10.13Z"/><path d="M11.25 12.75 15.5 8.5"/></svg></button></div>
- </div>
+ <div id="bar"><input id="msg" placeholder="Type a message..." autocomplete="off">
+ <button id="send" onclick="send()" aria-label="Send message"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.54 6.5c1.02-2.45.41-3.06-2.04-2.04L7.41 8.66C4.32 9.95 4.33 11.03 7.43 12.27l2.6 1.04c.36.14.56.34.7.7l1.04 2.6c1.24 3.1 2.32 3.11 3.61.02l3.16-10.13Z"/><path d="M11.25 12.75 15.5 8.5"/></svg></button></div>
 </div>
-<footer>Built with FastAPI · Gemini phrasing · WhatsApp ready · mock virtual account, no real money moves.</footer>
+<footer>This chat window is the buyer view. Prices, floor and stock come from the seller catalogue.</footer>
 </div>
 <script>
 let buyerId = "demo-" + Math.random().toString(36).slice(2,9);
+let lastAgreed = null;
 const chat = document.getElementById("chat"), input = document.getElementById("msg");
+const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
 function add(text, cls){const d=document.createElement("div");d.className="bubble "+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");
  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;}
+function show(d){
+ add(d.reply,"maishago");
+ if(d.agreed_price) lastAgreed=d.agreed_price;
+ if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
+ if(d.verdict==="VERIFIED") loadChips();
+}
 async function post(message){
  add(message,"buyer");
  const r = await fetch("/api/chat",{method:"POST",headers:{"Content-Type":"application/json"},
   body:JSON.stringify({buyer_id:buyerId,message,expected_sender:"Chinedu Okafor"})});
- const d = await r.json();
- add(d.reply,"maishago");
- if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
+ show(await r.json());
 }
 function send(){const v=input.value.trim();if(!v)return;input.value="";post(v);}
 function quick(b){post(b.textContent);}
 async function payVA(amount){
- add(amount ? `Transferring \\u20a6${amount.toLocaleString()} to the virtual account...`
+ add(amount ? `Transferring ${fmt(amount)} to the virtual account...`
             : "Transferring the agreed amount to the virtual account...","buyer");
  const r = await fetch("/api/simulate-payment",{method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({buyer_id:buyerId,amount:amount||null})});
- const d = await r.json();
- add(d.reply,"maishago");
- if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
+ show(await r.json());
 }
+function payOver(){payVA(lastAgreed?lastAgreed+5500:45000);}
 function sendFake(){post(`Credit Alert: \\u20a69,500.00 received from EMEKA FRAUD via GTBank on ${stamp()}. Ref: FTFAKE${Date.now()}`);}
-function sendReal(){post(`Credit Alert: \\u20a639,500.00 received from CHINEDU OKAFOR via GTBank on ${stamp()}. Ref: FT${Date.now()}`);}
-function resetChat(){buyerId="demo-"+Math.random().toString(36).slice(2,9);chat.innerHTML="";greet();}
-function greet(){add("Welcome! This is MaiShago. Ask me for a price, try the buttons below, or type your own haggle. I reply in English unless you write in Pidgin, Hausa, Yoruba or Igbo.","maishago");}
+function sendReal(){post(`Credit Alert: ${fmt(lastAgreed||39500)}.00 received from CHINEDU OKAFOR via GTBank on ${stamp()}. Ref: FT${Date.now()}`);}
+function resetChat(){buyerId="demo-"+Math.random().toString(36).slice(2,9);lastAgreed=null;chat.innerHTML="";greet();loadChips();}
+function greet(){add("Welcome! This is MaiShago. Pick a product below, ask me for a price, or type your own haggle. I reply in English unless you write in Pidgin, Hausa, Yoruba or Igbo.","maishago");}
+async function loadChips(){
+ const ps=await (await fetch("/api/products")).json();
+ const box=document.getElementById("chips");box.innerHTML="";
+ ps.forEach(p=>{
+  const b=document.createElement("button");
+  b.textContent=p.stock>0?`${p.name} · ${fmt(p.asking_price)} · ${p.stock} in stock`:`${p.name} · out of stock`;
+  b.disabled=p.stock<=0;
+  b.onclick=()=>post(`How much is the ${p.name}?`);
+  box.appendChild(b);});
+}
 input.addEventListener("keydown",e=>{if(e.key==="Enter")send();});
-greet();
+greet();loadChips();
+const wanted=new URLSearchParams(location.search).get("product");
+if(wanted) post(`How much is the ${wanted}?`);
 </script></body></html>"""
+
+SELLER_PRODUCTS_HTML = """<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MaiShago Seller Products</title>
+<style>""" + _BENTO_CSS + """
+ .card{background:#fff;border-radius:14px;padding:.75rem .85rem;margin:.5rem 0;box-shadow:0 1px 4px #10182812}
+ h2{margin:.05rem 0 .5rem;font-size:.98rem}
+ .form{display:grid;grid-template-columns:2fr 1fr 1fr 1fr;gap:.45rem}
+ @media(max-width:760px){.form{grid-template-columns:1fr 1fr}}
+ label{font-size:.75rem;font-weight:800;color:#475467;display:grid;gap:.25rem}
+ input{border:1px solid #d0d5dd;border-radius:10px;padding:.5rem .6rem;font-size:.92rem;width:100%;min-width:0}
+ .hint{color:#667085;font-size:.8rem;margin:.45rem 0 0;line-height:1.4}
+ .msg{margin:.5rem 0;font-weight:800;font-size:.88rem}
+ .msg.err{color:#b42318}.msg.ok{color:#067647}
+ .prod{border:1px solid #eaecf0;border-radius:12px;padding:.65rem;margin:.45rem 0;background:#f9fafb}
+ .prod .head{display:flex;flex-wrap:wrap;gap:.4rem;align-items:center;justify-content:space-between;margin-bottom:.5rem}
+ .prod .head b{font-size:.95rem}
+ .edit{display:grid;grid-template-columns:1fr 1fr 1fr auto auto;gap:.4rem;align-items:end}
+ @media(max-width:760px){.edit{grid-template-columns:1fr 1fr}}
+ button.danger{background:#fde8e8;color:#b42318}
+ button.ghost{background:#e6f4ef;color:#00775c}
+ .badge.out{background:#fde8e8;color:#b42318}.badge.low{background:#fef0c7;color:#93370d}
+</style></head><body><div class="wrap">
+""" + _nav("seller") + _hero(
+    "Your products, your floor, your stock.",
+    "Add what you sell with your asking price, your secret floor and how "
+    "many you have. MaiShago haggles from this list and stock drops only "
+    "after a verified payment.") + """
+<div class="card"><h2>Add a product</h2>
+ <div class="form">
+  <label>Product name<input id="p-name" placeholder="e.g. leather sandals"></label>
+  <label>Asking price ₦<input id="p-asking" type="number" min="1" placeholder="15000"></label>
+  <label>Floor price ₦ (secret)<input id="p-floor" type="number" min="1" placeholder="11000"></label>
+  <label>Stock count<input id="p-stock" type="number" min="0" placeholder="10"></label>
+  <label>Other names buyers use (optional)<input id="p-aliases" placeholder="sandals, slippers"></label>
+ </div>
+ <p class="hint">The floor is the lowest MaiShago will ever accept, enforced in code. Buyers never see it.</p>
+ <div class="msg" id="add-msg"></div>
+ <button onclick="addProduct()">Add product</button>
+</div>
+<div class="card"><h2>Products in the shop</h2><div id="list">Loading...</div></div>
+<footer>Changes apply to the chat window straight away. <a href="/chat" target="_blank" rel="noopener">Open chat window</a> to test a haggle.</footer>
+</div>
+<script>
+const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const val=id=>document.getElementById(id).value.trim();
+function note(id,text,ok){const e=document.getElementById(id);e.textContent=text;e.className="msg "+(ok?"ok":"err");}
+async function addProduct(){
+ const body={name:val("p-name"),asking_price:Number(val("p-asking")),
+  floor_price:Number(val("p-floor")),stock:Number(val("p-stock")),
+  aliases:val("p-aliases")?val("p-aliases").split(",").map(s=>s.trim()).filter(Boolean):[]};
+ const r=await fetch("/api/products",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const d=await r.json();
+ if(!r.ok){note("add-msg",d.detail||"Could not add that product.",false);return;}
+ note("add-msg",`Added ${d.name} at ${fmt(d.asking_price)} with ${d.stock} in stock.`,true);
+ ["p-name","p-asking","p-floor","p-stock","p-aliases"].forEach(id=>document.getElementById(id).value="");
+ load();
+}
+async function saveProduct(name,btn){
+ const card=btn.closest(".prod");
+ const body={asking_price:Number(card.querySelector(".e-asking").value),
+  floor_price:Number(card.querySelector(".e-floor").value),
+  stock:Number(card.querySelector(".e-stock").value)};
+ const r=await fetch("/api/products/"+encodeURIComponent(name),
+  {method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+ const d=await r.json();
+ if(!r.ok){note("add-msg",d.detail||"Could not save.",false);return;}
+ note("add-msg",`Saved ${d.name}: ${fmt(d.asking_price)}, floor ${fmt(d.floor_price)}, ${d.stock} in stock.`,true);
+ load();
+}
+async function deleteProduct(name){
+ if(!confirm(`Remove ${name} from the shop?`))return;
+ const r=await fetch("/api/products/"+encodeURIComponent(name),{method:"DELETE"});
+ if(!r.ok){note("add-msg","Could not remove that product.",false);return;}
+ note("add-msg",`Removed ${name}.`,true);load();
+}
+async function load(){
+ const ps=await (await fetch("/api/products")).json();
+ document.getElementById("list").innerHTML=ps.length?ps.map(p=>`
+  <div class="prod"><div class="head"><b>${esc(p.name)}</b>
+  <span class="badge ${p.stock===0?"out":p.stock<=2?"low":""}">${p.stock===0?"Out of stock":p.stock+" in stock"}</span></div>
+  <div class="edit">
+   <label>Asking ₦<input class="e-asking" type="number" min="1" value="${p.asking_price}"></label>
+   <label>Floor ₦<input class="e-floor" type="number" min="1" value="${p.floor_price}"></label>
+   <label>Stock<input class="e-stock" type="number" min="0" value="${p.stock}"></label>
+   <button class="ghost" onclick="saveProduct('${esc(p.name).replace(/'/g,"\\\\'")}',this)">Save</button>
+   <button class="danger" onclick="deleteProduct('${esc(p.name).replace(/'/g,"\\\\'")}')">Delete</button>
+  </div></div>`).join(""):"No products yet. Add your first one above.";
+}
+load();
+</script></body></html>"""
+
 
 
 MONITOR_HTML = """<!DOCTYPE html>
@@ -317,6 +473,7 @@ MONITOR_HTML = """<!DOCTYPE html>
   <section><h2>Active and recent haggles</h2><div id="haggles" class="empty">Loading...</div></section>
   <section><h2>Payments, virtual accounts and verdicts</h2><div id="payments" class="empty">Loading...</div></section>
  </div>
+ <section><h2>Stock</h2><div id="stock" class="empty">Loading...</div></section>
  <section><h2>Recent events and alerts</h2><div id="events" class="empty">Loading...</div></section>
 </div>
 <footer>Demo surface with a mock virtual account provider. No real bank or external API. Updated <span id="updated">just now</span></footer>
@@ -390,6 +547,8 @@ async function load(){
    `<div class="inbox"><h2>${IC.inbox} Seller decisions (${items.length})</h2>${items.length?items.join(""):'<div class="clear">All clear. No release or hold decisions waiting.</div>'}</div>`;
   document.getElementById("haggles").innerHTML=d.haggles.length?d.haggles.map(haggleCard).join(""):'<div class="empty">No haggles yet. Click Load demo data or use the demo chat.</div>';
   document.getElementById("payments").innerHTML=d.payments.length?d.payments.map(paymentCard).join(""):'<div class="empty">No payments yet.</div>';
+  document.getElementById("stock").innerHTML=(d.products||[]).length?d.products.map(p=>
+   `<div class="event"><div><b>${esc(p.name)}</b> · ${fmt(p.asking_price)} · <b>${p.stock} in stock</b>${p.stock===0?" · out of stock":""}</div></div>`).join(""):'<div class="empty">No products. Add some on the Products page.</div>';
   document.getElementById("events").innerHTML=d.events.length?d.events.map(e=>
    `<div class="event ${esc(e.level)}"><time>${new Date(e.at).toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"})}</time><div><b>${buyerName(e.buyer_id)}</b> ${esc(e.text)}</div></div>`).join(""):'<div class="empty">No events yet.</div>';
  }catch(err){document.getElementById("haggles").textContent="Monitor API unavailable: "+err;}

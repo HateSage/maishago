@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS orders (
     created_at TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS seen_references (
     reference TEXT PRIMARY KEY, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS stock_deductions (
+    reference TEXT PRIMARY KEY, product TEXT NOT NULL,
+    quantity INTEGER NOT NULL, created_at TEXT NOT NULL);
 """
 
 
@@ -62,10 +65,111 @@ class Store:
 
     def catalogue(self) -> list[Product]:
         with self._lock:
-            rows = self._conn.execute("SELECT * FROM products").fetchall()
+            rows = self._conn.execute(
+                "SELECT * FROM products ORDER BY name").fetchall()
         return [Product(r["name"], r["asking_price"], r["floor_price"],
                         r["stock"], tuple(json.loads(r["aliases"])))
                 for r in rows]
+
+    @staticmethod
+    def _aliases_for(name: str, aliases) -> tuple[str, ...]:
+        found = [str(a).strip().lower() for a in (aliases or [])
+                 if str(a).strip()]
+        base = name.strip().lower()
+        for extra in (base, base[:-1] if base.endswith("s") else base):
+            if extra and extra not in found:
+                found.append(extra)
+        return tuple(found)
+
+    @staticmethod
+    def _clean_product(name, asking_price, floor_price, stock) -> Product:
+        name = str(name or "").strip()
+        if not name:
+            raise ValueError("product name is required")
+        try:
+            asking, floor, count = (int(asking_price), int(floor_price),
+                                    int(stock))
+        except (TypeError, ValueError):
+            raise ValueError(
+                "asking price, floor price and stock must be numbers")
+        # Product validates 0 < floor <= asking and stock >= 0.
+        return Product(name, asking, floor, count)
+
+    def add_product(self, name, asking_price, floor_price, stock,
+                    aliases=None) -> Product:
+        product = self._clean_product(name, asking_price, floor_price,
+                                      stock)
+        product.aliases = self._aliases_for(product.name, aliases)
+        with self._lock, self._conn:
+            exists = self._conn.execute(
+                "SELECT 1 FROM products WHERE lower(name)=lower(?)",
+                (product.name,)).fetchone()
+            if exists:
+                raise ValueError(
+                    f"a product called {product.name} already exists, "
+                    "edit it instead")
+            self._conn.execute(
+                "INSERT INTO products VALUES (?,?,?,?,?)",
+                (product.name, product.asking_price, product.floor_price,
+                 product.stock, json.dumps(list(product.aliases))))
+        return product
+
+    def update_product(self, name: str, asking_price=None,
+                       floor_price=None, stock=None, aliases=None,
+                       new_name=None) -> Product | None:
+        with self._lock:
+            row = self._conn.execute(
+                "SELECT * FROM products WHERE lower(name)=lower(?)",
+                (name,)).fetchone()
+        if row is None:
+            return None
+        product = self._clean_product(
+            new_name if new_name is not None else row["name"],
+            row["asking_price"] if asking_price is None else asking_price,
+            row["floor_price"] if floor_price is None else floor_price,
+            row["stock"] if stock is None else stock)
+        product.aliases = self._aliases_for(
+            product.name,
+            json.loads(row["aliases"]) if aliases is None else aliases)
+        with self._lock, self._conn:
+            clash = self._conn.execute(
+                "SELECT 1 FROM products WHERE lower(name)=lower(?) "
+                "AND lower(name)<>lower(?)",
+                (product.name, row["name"])).fetchone()
+            if clash:
+                raise ValueError(
+                    f"a product called {product.name} already exists")
+            self._conn.execute(
+                "UPDATE products SET name=?, asking_price=?, "
+                "floor_price=?, stock=?, aliases=? WHERE name=?",
+                (product.name, product.asking_price, product.floor_price,
+                 product.stock, json.dumps(list(product.aliases)),
+                 row["name"]))
+        return product
+
+    def delete_product(self, name: str) -> bool:
+        with self._lock, self._conn:
+            cur = self._conn.execute(
+                "DELETE FROM products WHERE lower(name)=lower(?)", (name,))
+        return cur.rowcount > 0
+
+    def _deduct_stock_once(self, session: Session) -> None:
+        """Decrement stock on verified payment, once per order ref.
+
+        Called inside save_session's transaction. The deductions table
+        makes provider retries and repeated saves idempotent.
+        """
+        if not session.product or not session.reference:
+            return
+        cur = self._conn.execute(
+            "INSERT OR IGNORE INTO stock_deductions VALUES (?,?,?,?)",
+            (session.reference, session.product.name,
+             max(1, int(session.quantity or 1)), _now()))
+        if cur.rowcount:
+            self._conn.execute(
+                "UPDATE products SET stock=max(0, stock-?) "
+                "WHERE lower(name)=lower(?)",
+                (max(1, int(session.quantity or 1)), session.product.name))
 
     # -- alert references --------------------------------------------------
     def alert_checker(self) -> AlertChecker:
@@ -126,6 +230,8 @@ class Store:
                     (session.buyer_id, session.product.name,
                      session.agreed_price, session.reference,
                      alert_reference, verdict_status, _now()))
+                if verdict_status == "VERIFIED":
+                    self._deduct_stock_once(session)
 
     def handle_message(self, buyer_id: str, text: str,
                        expected_sender: str | None = None):
@@ -319,6 +425,9 @@ class Store:
                                        if o["verdict"] == "VERIFIED"}),
                 "conversations": len(rows),
             },
+            "products": [{"name": p.name, "asking_price": p.asking_price,
+                          "floor_price": p.floor_price, "stock": p.stock}
+                         for p in catalogue.values()],
             "haggles": haggles,
             "payments": payments,
             "events": events[:40],
