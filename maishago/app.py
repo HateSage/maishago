@@ -27,7 +27,7 @@ logger = logging.getLogger(__name__)
 from fastapi import FastAPI, File, Form, Request, UploadFile
 from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 
-from .llm import get_phrasing_provider
+from .llm import get_phrasing_provider, llm_status
 from .ocr import get_ocr_provider
 from .payments import verify_paystack_signature
 from .store import Store
@@ -47,6 +47,13 @@ def _reply_payload(buyer_id: str, reply) -> dict:
         "virtual_account": reply.virtual_account,
         "payment_status": (reply.payment_result.status
                            if reply.payment_result else None),
+        "excess_amount": (reply.payment_result.excess_amount
+                          if reply.payment_result
+                          else reply.verdict.excess_amount
+                          if reply.verdict else 0),
+        "refund_due": bool(
+            (reply.payment_result and reply.payment_result.overpaid)
+            or (reply.verdict and reply.verdict.overpaid)),
     }
 
 
@@ -143,8 +150,11 @@ def create_app(db_path: str | None = None, payment_provider=None,
 
     @app.get("/health")
     def health():
+        provider = get_phrasing_provider()
         return {"status": "ok", "ocr": ocr.name,
-                "llm": get_phrasing_provider().name,
+                "llm": provider.name,
+                "llm_model": getattr(provider, "model", None),
+                "llm_last": llm_status(),
                 "llm_configured": bool(
                     os.environ.get("GEMINI_API_KEY", "").strip()
                     or os.environ.get("MAISHAGO_LLM_API_KEY", "").strip()),
@@ -250,11 +260,12 @@ def create_app(db_path: str | None = None, payment_provider=None,
     # -- Paystack Dedicated Virtual Account webhook -------------------------
     @app.post("/webhook/paystack")
     async def paystack_webhook(request: Request):
-        """Signed Paystack webhook: charge.success -> exact-amount check.
+        """Signed Paystack webhook: charge.success -> amount check.
 
         Signature is verified on the raw body (Paystack-Signature whsec_
         or legacy x-paystack-signature) before anything is trusted.
-        Wrong amount is FLAGGED (goods not released) but still answered
+        Underpayment is FLAGGED (goods not released), overpayment
+        VERIFIES with the excess flagged for refund. Either way answered
         200 so Paystack does not retry a processed event.
         """
         raw = await request.body()

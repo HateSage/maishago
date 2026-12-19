@@ -185,3 +185,89 @@ class ApiVirtualAccountTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OverpaymentTests(unittest.TestCase):
+    def test_provider_overpayment_verifies_with_excess(self):
+        provider = MockVirtualAccountProvider()
+        va = provider.create_virtual_account(39500, "MS-OVER01", "Seller")
+        result = provider.handle_webhook(
+            provider.simulate_webhook(va, 45000, sender="Chinedu Okafor"))
+        self.assertEqual(result.status, "VERIFIED")
+        self.assertTrue(result.overpaid)
+        self.assertEqual(result.excess_amount, 5500)
+        self.assertEqual((va.status, va.paid_amount, va.excess_amount),
+                         ("paid", 45000, 5500))
+        # Provider retry stays verified and keeps the excess.
+        retry = provider.handle_webhook(
+            provider.simulate_webhook(
+                va, 45000, sender="Chinedu Okafor",
+                transaction_reference=result.transaction_reference))
+        self.assertTrue(retry.verified)
+        self.assertEqual(retry.excess_amount, 5500)
+
+    def test_provider_underpayment_still_flagged(self):
+        provider = MockVirtualAccountProvider()
+        va = provider.create_virtual_account(39500, "MS-UNDER1", "Seller")
+        result = provider.handle_webhook(
+            provider.simulate_webhook(va, 39000, sender="Chinedu Okafor"))
+        self.assertEqual(result.status, "FLAGGED")
+        self.assertEqual(result.excess_amount, 0)
+        self.assertEqual(va.status, "pending")
+
+    def test_engine_overpayment_releases_and_refunds_excess(self):
+        s = agreed_session()
+        reply = s.simulate_payment(amount=45000)
+        self.assertEqual(reply.payment_result.status, "VERIFIED")
+        self.assertEqual(s.state, State.DONE)
+        self.assertIn("Release goods", reply.seller_notification)
+        self.assertIn("Refund excess", reply.seller_notification)
+        self.assertIn("5,500", reply.seller_notification)
+        self.assertIn("extra", reply.text.lower())
+        self.assertIn("5,500", reply.text)
+        self.assertNotIn("---", reply.text)
+        self.assertNotIn("---", reply.seller_notification)
+
+    def test_exact_payment_has_no_refund(self):
+        s = agreed_session()
+        reply = s.simulate_payment()
+        self.assertEqual(reply.payment_result.excess_amount, 0)
+        self.assertNotIn("Refund", reply.seller_notification)
+
+    def test_overpaid_alert_verifies_with_excess(self):
+        from datetime import datetime
+        s = agreed_session()
+        stamp = datetime.now().strftime("%d/%m/%Y %H:%M")
+        reply = s.handle(
+            f"Credit Alert: ₦45,000.00 received from CHINEDU OKAFOR via "
+            f"GTBank on {stamp}. Ref: FTOVERPAY1")
+        self.assertEqual(reply.verdict.status, "VERIFIED")
+        self.assertEqual(reply.verdict.excess_amount, 5500)
+        self.assertIn("Refund excess", reply.seller_notification)
+
+    def test_api_overpayment_and_monitor_refund(self):
+        tmp = tempfile.TemporaryDirectory()
+        try:
+            client = TestClient(create_app(
+                db_path=os.path.join(tmp.name, "test.db")))
+            buyer = "buyer-overpay"
+            for msg in ("How much be the sneakers?", "I get 30k abeg",
+                        "35k na my last", "Make we do 38k",
+                        "Oya 39,500, I go pay now"):
+                client.post("/api/chat", json={
+                    "buyer_id": buyer, "message": msg,
+                    "expected_sender": "Chinedu Okafor"})
+            paid = client.post("/api/simulate-payment", json={
+                "buyer_id": buyer, "amount": 45000}).json()
+            self.assertEqual(paid["payment_status"], "VERIFIED")
+            self.assertEqual(paid["excess_amount"], 5500)
+            self.assertTrue(paid["refund_due"])
+            monitor = client.get("/api/monitor").json()
+            entry = [h for h in monitor["haggles"]
+                     if h["buyer_id"] == buyer][0]
+            self.assertEqual(entry["refund_due"], 5500)
+            self.assertIn("refund excess", entry["payment_label"])
+            self.assertGreaterEqual(
+                monitor["summary"]["refunds_due_total"], 5500)
+        finally:
+            tmp.cleanup()

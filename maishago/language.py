@@ -217,16 +217,27 @@ class Templates:
             "yoruba": f"\u26a0\ufe0f Alert naa ko baamu: {joined}. Mi o ti jeri si isanwo, nitori naa a ko ti tu oja sile. Jowo ye e wo ki o fi alert to to ranse.",
         }[lang]
 
-    def verified(self, lang: str, amount: int, sender: str) -> str:
+    def verified(self, lang: str, amount: int, sender: str,
+                 excess: int = 0) -> str:
         p = money(amount)
         who = sender or "you"
-        return {
+        base = {
             "pidgin": f"\u2705 Payment confirmed! {p} don enter from {who}. Oga go release your goods now. Thank you!",
             "english": f"\u2705 Payment confirmed! {p} received from {who}. The seller will release your goods now. Thank you!",
             "hausa": f"\u2705 An tabbatar da biyan! {p} ya shigo daga {who}. Mai shago zai saki kayanka yanzu. Na gode!",
             "igbo": f"\u2705 Egosila ugwo! {p} batara site n'aka {who}. Onye na-ere ahia ga-ahapu ngwa gi ugbu a. Daalu!",
             "yoruba": f"\u2705 A ti jeri si isanwo! {p} ti wole lati odo {who}. Olowo ile itaja yoo tu oja re sile bayii. E seun!",
         }[lang]
+        if excess > 0:
+            e = money(excess)
+            base += " " + {
+                "pidgin": f"You pay extra {e} join. Seller go refund the extra {e} give you.",
+                "english": f"You paid {e} extra. The seller will refund the excess {e} to you.",
+                "hausa": f"Ka biya karin {e}. Mai shago zai mayar maka da karin {e}.",
+                "igbo": f"I kwuru {e} kariri. Onye na-ere ahia ga-eweghachi gi {e} kariri ahu.",
+                "yoruba": f"O san {e} ju. Olowo ile itaja yoo da {e} to ju pada fun o.",
+            }[lang]
+        return base
 
     def walk_away(self, lang: str, product: str, price: int) -> str:
         p = money(price)

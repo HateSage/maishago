@@ -5,7 +5,9 @@ account tied to that order and exact amount.  The buyer transfers to it
 from any bank app; the *provider* then calls MaiShago's webhook.
 Confirmation therefore comes from the provider, not from a screenshot or
 pasted alert the buyer could fabricate.  Exact amount -> VERIFIED and the
-seller is told to release goods; anything else -> FLAGGED, goods stay put.
+seller is told to release goods.  Overpayment also VERIFIES, with the
+excess flagged for refund to the buyer.  Underpayment or any other
+mismatch -> FLAGGED, goods stay put.
 
 Providers
 ---------
@@ -67,6 +69,8 @@ class VirtualAccount:
     provider: str = "mock"
     provider_customer_code: str | None = None
     provider_account_id: int | str | None = None
+    paid_amount: int | None = None      # amount actually received, if paid
+    excess_amount: int = 0              # overpayment owed back to buyer
 
     def to_dict(self) -> dict:
         return {
@@ -81,6 +85,8 @@ class VirtualAccount:
             "provider": self.provider,
             "provider_customer_code": self.provider_customer_code,
             "provider_account_id": self.provider_account_id,
+            "paid_amount": self.paid_amount,
+            "excess_amount": self.excess_amount,
         }
 
     @classmethod
@@ -97,6 +103,8 @@ class VirtualAccount:
             provider=data.get("provider", "mock"),
             provider_customer_code=data.get("provider_customer_code"),
             provider_account_id=data.get("provider_account_id"),
+            paid_amount=data.get("paid_amount"),
+            excess_amount=int(data.get("excess_amount") or 0),
         )
 
 
@@ -108,10 +116,15 @@ class PaymentResult:
     amount: int | None = None
     sender: str | None = None
     transaction_reference: str | None = None
+    excess_amount: int = 0   # amount above agreed price, refund to buyer
 
     @property
     def verified(self) -> bool:
         return self.status == "VERIFIED"
+
+    @property
+    def overpaid(self) -> bool:
+        return self.verified and self.excess_amount > 0
 
 
 class PaymentProviderError(RuntimeError):
@@ -133,7 +146,11 @@ class VirtualAccountProvider(Protocol):
 
 
 class _BaseProvider:
-    """Shared webhook validation: exact amount, reference, no duplicates."""
+    """Shared webhook validation: amount, reference, no duplicates.
+
+    Exact or over payment verifies (excess flagged for refund);
+    underpayment flags and does not settle the account.
+    """
 
     name = "base"
 
@@ -158,37 +175,43 @@ class _BaseProvider:
                                  sender, txn_ref)
 
         account.attempts += 1
+        excess = (amount - account.amount
+                  if amount is not None and amount > account.amount else 0)
         if order_ref and order_ref != account.reference:
             reasons.append(
                 f"order reference {order_ref} does not match "
                 f"{account.reference}")
         if amount is None:
             reasons.append("no amount in the payment webhook")
-        elif amount != account.amount:
+        elif amount < account.amount:
             reasons.append(
                 f"amount is \u20a6{amount:,} but the agreed price is "
-                f"\u20a6{account.amount:,} (exact amount required)")
+                f"\u20a6{account.amount:,} (underpaid, exact amount "
+                "required)")
 
         if account.status == "paid":
             if txn_ref and txn_ref == account.transaction_reference \
                     and not reasons:
                 # Provider retry of the same webhook: idempotent success.
                 return PaymentResult("VERIFIED", [], account, amount,
-                                     sender, txn_ref)
+                                     sender, txn_ref,
+                                     excess_amount=account.excess_amount)
             reasons.append(
                 "this virtual account has already been settled "
                 f"(transaction {account.transaction_reference})")
 
         if reasons:
-            # Wrong-amount etc. payments do NOT settle the account: the
-            # buyer can still pay the exact amount and verify.
+            # Underpaid / mismatched payments do NOT settle the account:
+            # the buyer can still pay the full amount and verify.
             return PaymentResult("FLAGGED", reasons, account, amount,
-                                 sender, txn_ref)
+                                 sender, txn_ref, excess_amount=excess)
 
         account.status = "paid"
         account.transaction_reference = txn_ref
+        account.paid_amount = amount
+        account.excess_amount = excess
         return PaymentResult("VERIFIED", [], account, amount, sender,
-                             txn_ref)
+                             txn_ref, excess_amount=excess)
 
 
 class MockVirtualAccountProvider(_BaseProvider):

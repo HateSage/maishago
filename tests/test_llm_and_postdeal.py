@@ -107,3 +107,50 @@ class VariedFallbackTests(unittest.TestCase):
         self.assertNotIn("\u2014", out)
         self.assertNotIn("---", out)
         self.assertIn("\u20a642,000", out)
+
+
+class GeminiStatusTests(unittest.TestCase):
+    def test_default_model_is_flash_lite_with_thinking_off(self):
+        from maishago.llm import DEFAULT_GEMINI_MODEL, llm_status
+        seen = {}
+        def transport(url, headers, payload, timeout):
+            seen.update(url=url, payload=payload)
+            return gemini_reply("No wahala, ₦45,000 for the sneakers.")
+        g = GeminiPhrasing("test-key", transport=transport)
+        self.assertEqual(g.model, DEFAULT_GEMINI_MODEL)
+        out = g.phrase("The sneakers is ₦45,000.", "english")
+        self.assertIn("No wahala", out)
+        self.assertIn("gemini-2.5-flash-lite:generateContent", seen["url"])
+        config = seen["payload"]["generationConfig"]
+        self.assertEqual(config["thinkingConfig"]["thinkingBudget"], 0)
+        self.assertGreaterEqual(config["maxOutputTokens"], 1024)
+        status = llm_status()
+        self.assertEqual(status["model"], DEFAULT_GEMINI_MODEL)
+        self.assertIsNone(status["last_error"])
+        self.assertIsNotNone(status["last_success_at"])
+
+    def test_failure_reason_recorded_without_key(self):
+        import io
+        import urllib.error
+        from maishago.llm import llm_status
+        def transport(url, headers, payload, timeout):
+            body = io.BytesIO(
+                b'{"error": {"status": "PERMISSION_DENIED",'
+                b' "message": "API key not valid"}}')
+            raise urllib.error.HTTPError(url, 403, "Forbidden", {}, body)
+        g = GeminiPhrasing("secret-test-key", transport=transport)
+        original = "The sneakers is ₦45,000."
+        self.assertEqual(g.phrase(original, "english"), original)
+        status = llm_status()
+        self.assertIn("HTTP 403", status["last_error"])
+        self.assertIn("PERMISSION_DENIED", status["last_error"])
+        self.assertNotIn("secret-test-key", str(status))
+
+    def test_empty_reply_reason_recorded(self):
+        from maishago.llm import llm_status
+        g = GeminiPhrasing("k", transport=lambda *a: {
+            "candidates": [{"finishReason": "MAX_TOKENS",
+                            "content": {"parts": []}}]})
+        self.assertEqual(g.phrase("Hello ₦45,000", "english"),
+                         "Hello ₦45,000")
+        self.assertIn("MAX_TOKENS", llm_status()["last_error"])

@@ -235,14 +235,18 @@ class Store:
             va = d.get("virtual_account") or None
             verdict = (latest_verdict.get(r["buyer_id"]) or {}).get("verdict")
             state = r["state"]
+            excess = int((va or {}).get("excess_amount") or 0)
             if state in ("done", "verified") or verdict == "VERIFIED" \
                     and state == "done":
-                pay_status, pay_label = "verified", "Verified, release goods"
+                pay_status = "verified"
+                pay_label = ("Verified, release goods, refund excess "
+                             f"₦{excess:,}" if excess > 0
+                             else "Verified, release goods")
             elif state == "flagged":
                 pay_status, pay_label = "flagged", "Flagged, do NOT release"
             elif va:
                 pay_status = "va_issued"
-                pay_label = "Virtual account issued, awaiting exact payment"
+                pay_label = "Virtual account issued, awaiting payment"
             elif state in ("quote", "haggling"):
                 pay_status, pay_label = "negotiating", "Haggling, no payment yet"
             else:
@@ -264,6 +268,9 @@ class Store:
                 "virtual_account": va,
                 "payment_status": pay_status,
                 "payment_label": pay_label,
+                "paid_amount": (va or {}).get("paid_amount"),
+                "excess_amount": excess,
+                "refund_due": excess if pay_status == "verified" else 0,
                 "latest_verdict": verdict,
                 "seller_notifications": d.get("seller_notifications", []),
                 "updated_at": r["updated_at"],
@@ -304,6 +311,9 @@ class Store:
                 "awaiting_payment": sum(1 for h in haggles
                                         if h["payment_status"] == "va_issued"),
                 "flagged_blocked": len(flagged),
+                "refunds_due_total": sum(h["refund_due"] for h in haggles),
+                "refunds_due_count": sum(1 for h in haggles
+                                         if h["refund_due"] > 0),
                 "verified_total": len({o["reference"] or o["id"]
                                        for o in orders
                                        if o["verdict"] == "VERIFIED"}),
@@ -342,7 +352,7 @@ class Store:
              ["E ku ise, mo fe earbuds, elo ni?", "Mo ni 15000 naira nikan",
               "E jo, 20000 naira, mo gba", "21000 naira, e jo",
               "21500 naira, mo gba"], [5000]),
-            # Igbo, phone case: agreed, awaiting exact payment
+            # Igbo, phone case: agreed, awaiting payment
             ("demo-monitor-ngozi", "Ngozi Eze",
              ["Ndeewo, achoro m phone case, ego ole?",
               "Aga m akwuo 4000 naira", "5000 naira, aga m akwuo ugbu a"], []),

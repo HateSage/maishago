@@ -15,9 +15,10 @@ existing storefront/bookkeeping tools don't:
    status, sales today, flagged-payment count and an events feed,
    auto-refreshing every 3s. Seeded demo buyers on first open.
 4. **Virtual account per deal** — on agreement MaiShago issues a
-   dedicated virtual account for the exact agreed amount; the provider
-   webhook confirms payment (wrong amount → flagged, exact amount →
-   verified, seller told to release goods). No screenshot needed.
+   dedicated virtual account for the agreed amount; the provider
+   webhook confirms payment (underpayment flagged, exact payment
+   verified, overpayment verified with the excess flagged for refund,
+   seller told to release goods). No screenshot needed.
    Paystack Dedicated Virtual Accounts in production (env-key gated,
    signed webhooks); offline mock provider by default, so the demo
    needs no keys.
@@ -123,7 +124,7 @@ Copy `.env.example` and set values in your environment / host settings.
 | `WHATSAPP_TOKEN` | Meta Cloud API access token (live sending only) |
 | `WHATSAPP_PHONE_NUMBER_ID` | Meta phone number ID (live sending only) |
 | `GEMINI_API_KEY` | Optional; enables Gemini rephrasing. Free key from Google AI Studio — add it in Render env, never commit it |
-| `GEMINI_MODEL` | Optional; default `gemini-2.5-flash` |
+| `GEMINI_MODEL` | Optional; default `gemini-2.5-flash-lite` |
 | `MAISHAGO_LLM_API_KEY` | Optional alternative; any OpenAI-compatible provider |
 | `MAISHAGO_LLM_MODEL` / `MAISHAGO_LLM_BASE_URL` | Optional LLM model/endpoint |
 | `MAISHAGO_PAYMENT_PROVIDER` | `auto` (default: Paystack if key set, else mock) / `mock` / `paystack` |
@@ -164,10 +165,11 @@ offline. To take real transfers:
    categories also require customer identity validation (BVN/bank
    account) before assignment.
 
-On `charge.success`, MaiShago checks the receiver account and that
-`data.amount` (kobo) equals the agreed price exactly: exact → seller
-notified "Release goods"; wrong amount → flagged, goods stay put, and
-the buyer can still pay the exact amount. Duplicate webhooks are
+On `charge.success`, MaiShago checks the receiver account and compares
+`data.amount` (kobo) with the agreed price: exact payment, seller
+notified "Release goods"; overpayment, verified with the excess
+flagged for refund to the buyer; underpayment, flagged, goods stay
+put, and the buyer can still pay the full amount. Duplicate webhooks are
 idempotent; a second different payment to a settled account flags.
 
 ## WhatsApp setup (what Abdullahi must do)

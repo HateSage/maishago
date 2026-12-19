@@ -441,14 +441,18 @@ class Session:
                 verdict=verdict)
         self._set_state(State.VERIFIED)
         sender = verdict.alert.sender or self.expected_sender or ""
+        paid = verdict.alert.amount or self.agreed_price
         notification = (
-            f"\u2705 MaiShago: {money(self.agreed_price)} confirmed from "
+            f"\u2705 MaiShago: {money(paid)} confirmed from "
             f"{sender or 'buyer'} for {self.product_label} "
-            f"(ref {self.reference}, alert ref {verdict.alert.reference}). "
-            "Release goods.")
+            f"(agreed {money(self.agreed_price)}, ref {self.reference}, "
+            f"alert ref {verdict.alert.reference}). Release goods."
+            + (f" Refund excess {money(verdict.excess_amount)} to buyer."
+               if verdict.excess_amount > 0 else ""))
         self.seller_notifications.append(notification)
         reply = self._say(
-            self.templates.verified(self.language, self.agreed_price, sender),
+            self.templates.verified(self.language, paid, sender,
+                                    excess=verdict.excess_amount),
             verdict=verdict, seller_notification=notification)
         self._set_state(State.DONE)
         reply.state = self.state
@@ -456,7 +460,8 @@ class Session:
 
     # -- virtual-account payment (mock provider webhook) -------------------
     def handle_payment_webhook(self, payload: dict) -> Reply:
-        """Provider webhook: exact amount verifies, anything else flags."""
+        """Provider webhook: exact or over payment verifies (excess is
+        flagged for refund), underpayment or mismatch flags."""
         if self.virtual_account is None or self.agreed_price is None:
             result = PaymentResult(
                 "FLAGGED", ["no agreed order / virtual account for "
@@ -471,7 +476,8 @@ class Session:
         # Mirror into a Verdict so seller log / orders keep working.
         verdict = Verdict(result.status, result.reasons, Alert(
             amount=result.amount, sender=result.sender,
-            reference=result.transaction_reference))
+            reference=result.transaction_reference),
+            excess_amount=result.excess_amount)
         if not result.verified:
             if not was_done:
                 self._set_state(State.FLAGGED)
@@ -485,15 +491,19 @@ class Session:
                              payment_result=result, verdict=verdict)
         self._set_state(State.VERIFIED)
         sender = result.sender or self.expected_sender or "buyer"
+        paid = result.amount or self.agreed_price
         notification = (
-            f"\u2705 MaiShago: {money(self.agreed_price)} confirmed via "
+            f"\u2705 MaiShago: {money(paid)} confirmed via "
             f"virtual account {self.virtual_account.account_number} from "
-            f"{sender} for {self.product_label} (ref {self.reference}, "
-            f"txn {result.transaction_reference}). Release goods.")
+            f"{sender} for {self.product_label} "
+            f"(agreed {money(self.agreed_price)}, ref {self.reference}, "
+            f"txn {result.transaction_reference}). Release goods."
+            + (f" Refund excess {money(result.excess_amount)} to buyer."
+               if result.excess_amount > 0 else ""))
         self.seller_notifications.append(notification)
         reply = self._say(
-            self.templates.verified(self.language, self.agreed_price,
-                                    sender),
+            self.templates.verified(self.language, paid, sender,
+                                    excess=result.excess_amount),
             payment_result=result, verdict=verdict,
             seller_notification=notification)
         self._set_state(State.DONE)

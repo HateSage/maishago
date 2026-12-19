@@ -179,8 +179,8 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
 <div class="layout">
  <div class="steps">
   <div class="tile"><h2>1. Buyer haggles</h2><p>English by default. Pidgin, Hausa, Yoruba and Igbo when the buyer writes that way.</p></div>
-  <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time exact amount virtual account.</p></div>
-  <div class="tile"><h2>3. Verified, then release</h2><p>Wrong amount or fake alert gets flagged and goods stay put. Only a verified payment releases them.</p></div>
+  <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time virtual account for the agreed amount.</p></div>
+  <div class="tile"><h2>3. Verified, then release</h2><p>Underpayment or a fake alert gets flagged and goods stay put. Overpayment verifies and the excess is flagged for refund. Only a verified payment releases goods.</p></div>
  </div>
  <div id="phone">
   <header><b>""" + _BAG + """ MaiShago</b><small>online, haggles for you, holds your floor, verifies payment before release · <a href="/monitor">open seller monitor</a></small></header>
@@ -196,7 +196,8 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
    <button onclick="quick(this)">Abeg, how much be the sneakers?</button>
    <button onclick="quick(this)">Sannu, nawa ne sneakers din?</button>
    <button onclick="payVA(9500)">Pay ₦9,500 to virtual account</button>
-   <button onclick="payVA()">Pay exact amount to virtual account</button>
+   <button onclick="payVA()">Pay agreed amount to virtual account</button>
+   <button onclick="payVA(45000)">Pay \u20a645,000, overpay</button>
    <button onclick="sendFake()">Send fake alert</button>
    <button onclick="sendReal()">Send correct alert</button>
    <button onclick="resetChat()">Reset demo</button>
@@ -225,7 +226,7 @@ function send(){const v=input.value.trim();if(!v)return;input.value="";post(v);}
 function quick(b){post(b.textContent);}
 async function payVA(amount){
  add(amount ? `Transferring \\u20a6${amount.toLocaleString()} to the virtual account...`
-            : "Transferring the exact amount to the virtual account...","buyer");
+            : "Transferring the agreed amount to the virtual account...","buyer");
  const r = await fetch("/api/simulate-payment",{method:"POST",
   headers:{"Content-Type":"application/json"},
   body:JSON.stringify({buyer_id:buyerId,amount:amount||null})});
@@ -366,9 +367,9 @@ function paymentCard(h){
  const va=h.virtual_account;
  return `<article class="card"><div class="row"><b>${buyerName(h.buyer_id)} · ${esc(h.product||"order")}</b>
  <span class="badge ${esc(h.payment_status)}">${esc(h.payment_label)}</span></div>
- <div style="margin-top:.45rem">Agreed <b>${fmt(h.agreed_price)}</b> · ref ${esc(h.reference||"Not yet")} · verdict ${esc(h.latest_verdict||"pending")}</div>
+ <div style="margin-top:.45rem">Agreed <b>${fmt(h.agreed_price)}</b>${h.paid_amount?` · paid <b>${fmt(h.paid_amount)}</b>`:""}${h.refund_due?` · <b>refund excess ${fmt(h.refund_due)}</b>`:""} · ref ${esc(h.reference||"Not yet")} · verdict ${esc(h.latest_verdict||"pending")}</div>
  <div class="toolcall" data-status="${esc(h.payment_status)}"><div class="head"><span class="glyph">${h.payment_status==="verified"?"\\u2713":h.payment_status==="flagged"?"!":"\\u25f7"}</span><span>verify_payment · ${esc(h.latest_verdict||"pending")}</span><span class="meta">${esc(h.reference||"")}</span></div>
- ${va?`<div class="va">${IC.wallet} ${esc(va.bank_name)}<br>Account: <b>${esc(va.account_number)}</b> · exact amount ${fmt(va.amount)} · status ${esc(va.status)} · attempts ${va.attempts}</div>`:`<div class="va">No virtual account issued yet. The exact amount account appears after agreement.</div>`}</div>
+ ${va?`<div class="va">${IC.wallet} ${esc(va.bank_name)}<br>Account: <b>${esc(va.account_number)}</b> · agreed amount ${fmt(va.amount)}${va.paid_amount?` · paid ${fmt(va.paid_amount)}`:""}${va.excess_amount?` · refund excess ${fmt(va.excess_amount)}`:""} · status ${esc(va.status)} · attempts ${va.attempts}</div>`:`<div class="va">No virtual account issued yet. The account for the agreed amount appears after agreement.</div>`}</div>
  ${h.seller_notifications.map(n=>`<div class="release">${esc(n)}</div>`).join("")}
  </article>`;}
 async function load(){
@@ -378,12 +379,12 @@ async function load(){
   document.getElementById("kpis").innerHTML=`
    <div class="kpi gold"><div class="label"><span class="chip">${IC.wallet}</span>Sales today</div><div class="value">${fmt(s.sales_today_total)}</div><div class="note">${s.sales_today_count} verified order(s)</div></div>
    <div class="kpi green"><div class="label"><span class="chip">${IC.chat}</span>Active haggles</div><div class="value">${s.active_haggles}</div><div class="note">${s.conversations} conversation(s) total</div></div>
-   <div class="kpi"><div class="label"><span class="chip">${IC.clock}</span>Awaiting payment</div><div class="value">${s.awaiting_payment}</div><div class="note">virtual account issued, exact amount only</div></div>
+   <div class="kpi"><div class="label"><span class="chip">${IC.clock}</span>Awaiting payment</div><div class="value">${s.awaiting_payment}</div><div class="note">virtual account issued, awaiting agreed amount</div></div>
    <div class="kpi red"><div class="label"><span class="chip">${IC.shield}</span>Fake or wrong payments blocked</div><div class="value">${s.flagged_blocked}</div><div class="note">goods NOT released</div></div>
    <div class="kpi green"><div class="label"><span class="chip">${IC.check}</span>Verified and released</div><div class="value">${s.verified_total}</div><div class="note">provider confirmed, not screenshot</div></div>`;
   const releases=d.haggles.filter(h=>h.payment_status==="verified");
   const holds=d.haggles.filter(h=>h.payment_status==="flagged");
-  const items=[...releases.map(h=>`<div class="item"><span>${IC.check} <b>Release goods</b> · ${esc(h.product)} ${fmt(h.agreed_price)} (${buyerName(h.buyer_id)})</span><span class="badge verified">provider verified</span></div>`),
+  const items=[...releases.map(h=>`<div class="item"><span>${IC.check} <b>Release goods</b> · ${esc(h.product)} ${fmt(h.agreed_price)} (${buyerName(h.buyer_id)})${h.refund_due?` · <b>Refund excess ${fmt(h.refund_due)} to buyer</b>`:""}</span><span class="badge verified">${h.refund_due?"verified, refund due":"provider verified"}</span></div>`),
    ...holds.map(h=>`<div class="item hold"><span>${IC.alert} <b>Hold goods</b> · ${esc(h.product||"order")} (${buyerName(h.buyer_id)}): fake or wrong payment blocked</span><span class="badge flagged">do not release</span></div>`)];
   document.getElementById("release").innerHTML=
    `<div class="inbox"><h2>${IC.inbox} Seller decisions (${items.length})</h2>${items.length?items.join(""):'<div class="clear">All clear. No release or hold decisions waiting.</div>'}</div>`;

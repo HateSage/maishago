@@ -42,10 +42,15 @@ class Verdict:
     status: str                        # "VERIFIED" or "FLAGGED"
     reasons: list[str] = field(default_factory=list)
     alert: Alert | None = None
+    excess_amount: int = 0   # overpayment above agreed price, refund buyer
 
     @property
     def verified(self) -> bool:
         return self.status == "VERIFIED"
+
+    @property
+    def overpaid(self) -> bool:
+        return self.verified and self.excess_amount > 0
 
 
 _AMOUNT_PATTERNS = (
@@ -180,12 +185,15 @@ class AlertChecker:
         now = now or datetime.now()
         reasons: list[str] = []
 
+        excess = (alert.amount - expected_amount
+                  if alert.amount is not None
+                  and alert.amount > expected_amount else 0)
         if alert.amount is None:
             reasons.append("no amount found in the alert")
-        elif alert.amount != expected_amount:
+        elif alert.amount < expected_amount:
             reasons.append(
                 f"amount is \u20a6{alert.amount:,} but the agreed price is "
-                f"\u20a6{expected_amount:,}")
+                f"\u20a6{expected_amount:,} (underpaid)")
 
         if expected_sender:
             if not alert.sender:
@@ -212,6 +220,6 @@ class AlertChecker:
                 f"alert is dated in the future ({alert.timestamp:%d %b %Y %H:%M})")
 
         if reasons:
-            return Verdict("FLAGGED", reasons, alert)
+            return Verdict("FLAGGED", reasons, alert, excess_amount=excess)
         self._record(alert.reference)
-        return Verdict("VERIFIED", [], alert)
+        return Verdict("VERIFIED", [], alert, excess_amount=excess)
