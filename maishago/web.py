@@ -217,8 +217,9 @@ CHAT_HTML = """<!DOCTYPE html>
  .bubble{max-width:86%;padding:.45rem .65rem;border-radius:12px;white-space:pre-wrap;line-height:1.38;font-size:.9rem;box-shadow:0 1px 2px #10182814}
  .buyer{align-self:flex-end;background:#d9f2e3}.maishago{align-self:flex-start;background:#fff}
  .note{align-self:center;background:#fef0c7;font-size:.86em;text-align:center}
- .paybtns{display:flex;flex-wrap:wrap;gap:.35rem;align-self:flex-start;max-width:92%}
- .paybtns button{background:#e6f4ef;color:#00775c;border:1px solid #bfe3d4;border-radius:999px;padding:.38rem .65rem;font-size:.84rem;font-weight:700;cursor:pointer}
+ .chips{display:flex;flex-wrap:wrap;gap:.3rem;align-self:flex-start;max-width:92%}
+ .chips button{background:#e6f4ef;color:#00775c;border:1px solid #bfe3d4;border-radius:999px;padding:.28rem .55rem;font-size:.8rem;font-weight:700;cursor:pointer}
+ .chips button:active{background:#cdeadd}
  #bar{display:flex;gap:.4rem;padding:.45rem;background:#fff;border-top:1px solid #eaecf0}
  #msg{flex:1;border:1px solid #d0d5dd;border-radius:999px;padding:.5rem .8rem;font-size:.92rem;min-width:0}
  #send{width:38px;height:38px;padding:0;display:inline-flex;align-items:center;justify-content:center;flex:none}
@@ -240,41 +241,52 @@ const fmt=n=>"\\u20a6"+Number(n).toLocaleString();
 function add(text, cls){const d=document.createElement("div");d.className="bubble "+cls;d.textContent=text;chat.appendChild(d);chat.scrollTop=chat.scrollHeight;}
 function stamp(){const d=new Date(),p=n=>String(n).padStart(2,"0");
  return `${p(d.getDate())}/${p(d.getMonth()+1)}/${d.getFullYear()} ${p(d.getHours())}:${p(d.getMinutes())}`;}
-// Options are listed as text inside MaiShago messages. The customer
-// reads the prices and types their own decision, no option buttons.
-async function productListText(){
- const ps=await (await fetch("/api/products")).json();
- if(!ps.length) return "The shop is empty right now. The seller can add products.";
- return "Here is what is in the shop:\\n"+ps.map(p=>p.stock>0
-  ? `- ${p.name}: ${fmt(p.asking_price)}, ${p.stock} in stock`
-  : `- ${p.name}: out of stock`).join("\\n");
-}
-async function showProducts(){add(await productListText(),"maishago");}
-// Demo pay buttons: tap to send, shown only after agreement is
-// reached. Before agreement there are no buttons at all.
-function clearPayButtons(){document.querySelectorAll(".paybtns").forEach(e=>e.remove());}
-function showPayButtons(){
- clearPayButtons();
- const row=document.createElement("div");row.className="paybtns";
- [["Pay agreed amount","pay agreed amount"],
-  ["Pay \\u20a69,500 (underpay)","pay 9500"],
-  ["Overpay agreed amount","overpay agreed amount"],
-  ["Send fake alert","send fake alert"],
-  ["Send correct alert","send correct alert"]].forEach(([label,cmd])=>{
+// Minimal tap selections, one small chip row at a time, matched to
+// where the buyer is: products after welcome, haggle after a quote,
+// pay options after agreement. Typing always works too.
+function clearChips(){document.querySelectorAll(".chips").forEach(e=>e.remove());}
+function showChips(items){
+ clearChips();
+ if(!items.length) return;
+ const row=document.createElement("div");row.className="chips";
+ items.forEach(([label,cmd])=>{
   const b=document.createElement("button");b.type="button";b.textContent=label;
   b.onclick=()=>post(cmd);row.appendChild(b);});
  chat.appendChild(row);chat.scrollTop=chat.scrollHeight;
+}
+async function showProducts(){
+ const ps=await (await fetch("/api/products")).json();
+ const inStock=ps.filter(p=>p.stock>0);
+ if(!inStock.length){add("The shop is empty right now. The seller can add products.","maishago");return;}
+ showChips(inStock.map(p=>[`${p.name} \\u00b7 ${fmt(p.asking_price)}`,p.name]));
+}
+function showHaggleChips(price){
+ if(!price) return;
+ const round=n=>Math.max(500,Math.round(n/500)*500);
+ const offers=[...new Set([round(price*.8),round(price*.9)])].filter(n=>n<price);
+ showChips([["Last price?","Last price?"],
+  ...offers.map(n=>[fmt(n),`I can pay ${fmt(n)}`]),
+  [`Accept ${fmt(price)}`,`Okay, ${fmt(price)}. I will pay now`]]);
+}
+function showPayButtons(){
+ showChips([["Pay agreed amount","pay agreed amount"],
+  ["Pay \\u20a69,500 (underpay)","pay 9500"],
+  ["Overpay agreed amount","overpay agreed amount"],
+  ["Send fake alert","send fake alert"],
+  ["Send correct alert","send correct alert"]]);
 }
 function show(d){
  add(d.reply,"maishago");
  if(d.agreed_price) lastAgreed=d.agreed_price;
  if(d.seller_notification) add("Seller notification: "+d.seller_notification,"note");
  if(d.state==="awaiting_payment"||d.state==="agreed"||d.state==="flagged") showPayButtons();
- // Catalogue shows once on load (greet) and on explicit typed request
- // only. Never auto-append it after a reply, that duplicated it.
+ else if(d.state==="quote"||d.state==="haggling") showHaggleChips(d.price);
+ else if(d.state==="greeting") showProducts();
+ else if(d.state==="verified"||d.state==="done")
+  showChips([["Buy something else","buy something else"]]);
 }
 async function post(message){
- clearPayButtons();
+ clearChips();
  add(message,"buyer");
  const cmd=message.trim().toLowerCase();
  if(cmd==="reset chat"||cmd==="reset"){resetChat();return;}

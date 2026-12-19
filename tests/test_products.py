@@ -35,25 +35,24 @@ class ProductAndChatWindowTests(unittest.TestCase):
         chat = self.client.get("/chat")
         self.assertEqual(chat.status_code, 200)
         self.assertIn('id="phone"', chat.text)
-        # No option buttons at all: MaiShago lists options as text
-        # in its messages and the customer types their decision.
-        self.assertNotIn('id="chips"', chat.text)
+        # Minimal contextual tap selections: one small chip row at a
+        # time. Products after welcome, haggle after a quote, pay
+        # options after agreement. No bulky static button wall.
         self.assertNotIn('id="quick"', chat.text)
         self.assertNotIn('onclick="quick(this)"', chat.text)
         self.assertNotIn('target="_blank"', chat.text)
-        self.assertNotIn("showOptions", chat.text)
-        self.assertNotIn('className="options"', chat.text)
-        for needle in ("productListText",
+        for needle in ("showChips", "clearChips", "showProducts",
+                       "showHaggleChips", "Last price?",
                        "showPayButtons", "pay agreed amount",
+                       'd.state==="quote"', 'd.state==="greeting"',
                        'id="msg"'):  # manual typing stays
             self.assertIn(needle, chat.text)
         # No examples and no duplicate price bubble after a quote.
         self.assertNotIn("for example", chat.text)
         self.assertNotIn("haggleText", chat.text)
-        # Catalogue once on load only: show() must not auto-append it
-        # after a reply (that made Hello repeat the list twice).
-        self.assertNotIn("else showProducts()", chat.text)
-        self.assertEqual(chat.text.count("showProducts();"), 2)
+        # Product chips on load, typed request, and greeting reply
+        # only, never auto-appended after every reply.
+        self.assertEqual(chat.text.count("showProducts();"), 3)
         # Pay buttons are tap-to-send and only appear after agreement.
         self.assertNotIn("paymentText", chat.text)
         self.assertIn('d.state==="awaiting_payment"', chat.text)
