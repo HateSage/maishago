@@ -69,7 +69,7 @@ def _nav(active: str) -> str:
 def _hero(title: str, sub: str) -> str:
     return (
         '<div class="hero"><div class="tile">'
-        '<span class="eyebrow">Haggle. Verify. Release.</span>'
+        '<span class="eyebrow">For Nigerian WhatsApp sellers</span>'
         f'<h1>{title}</h1><p>{sub}</p></div>'
         '<div class="bento">'
         '<div class="tile"><div class="num">5</div>'
@@ -172,15 +172,15 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
  .steps .tile p{margin:0}
 </style></head><body><div class="wrap">
 """ + _nav("demo") + _hero(
-    "Your shop, selling while you sleep.",
-    "MaiShago haggles with buyers in their own language, holds your floor "
-    "price, and only tells you to release goods after payment verifies.") + """
+    "Haggles like you. Never below your floor.",
+    "Buyers chat in Pidgin, Hausa, Yoruba, Igbo or English. MaiShago "
+    "negotiates within your floor and verifies payment before goods "
+    "release. Try the live haggle below.") + """
 <div class="layout">
  <div class="steps">
   <div class="tile"><h2>1. Buyer haggles</h2><p>English by default. Pidgin, Hausa, Yoruba and Igbo when the buyer writes that way.</p></div>
-  <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. The agent can never agree below it.</p></div>
-  <div class="tile"><h2>3. Exact amount account</h2><p>On agreement the buyer gets a one time virtual account for the exact amount. No screenshot needed.</p></div>
-  <div class="tile"><h2>4. Verified, then release</h2><p>Wrong amount or fake alert gets flagged and goods stay put. Only a verified payment releases them.</p></div>
+  <div class="tile"><h2>2. Floor held in code</h2><p>Concessions shrink each round and stop at your floor. On agreement the buyer gets a one time exact amount virtual account.</p></div>
+  <div class="tile"><h2>3. Verified, then release</h2><p>Wrong amount or fake alert gets flagged and goods stay put. Only a verified payment releases them.</p></div>
  </div>
  <div id="phone">
   <header><b>""" + _BAG + """ MaiShago</b><small>online, haggles for you, holds your floor, verifies payment before release · <a href="/monitor">open seller monitor</a></small></header>
@@ -205,7 +205,7 @@ DEMO_CHAT_HTML = """<!DOCTYPE html>
   <button id="send" onclick="send()" aria-label="Send message"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.54 6.5c1.02-2.45.41-3.06-2.04-2.04L7.41 8.66C4.32 9.95 4.33 11.03 7.43 12.27l2.6 1.04c.36.14.56.34.7.7l1.04 2.6c1.24 3.1 2.32 3.11 3.61.02l3.16-10.13Z"/><path d="M11.25 12.75 15.5 8.5"/></svg></button></div>
  </div>
 </div>
-<footer>MaiShago demo. Seeded shop, mock virtual account, no real money moves.</footer>
+<footer>Built with FastAPI · Gemini phrasing · WhatsApp ready · mock virtual account, no real money moves.</footer>
 </div>
 <script>
 let buyerId = "demo-" + Math.random().toString(36).slice(2,9);
@@ -301,7 +301,7 @@ MONITOR_HTML = """<!DOCTYPE html>
  .inbox .clear{color:#475467;padding:.35rem 0}
 </style></head><body><div class="wrap">
 """ + _nav("monitor") + _hero(
-    "Seller Monitor",
+    "Seller stays in control.",
     "Live haggles, floor protected in code, fake alerts blocked. "
     "You only release goods when payment verifies.") + """
 <div class="toolbar">
