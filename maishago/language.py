@@ -169,6 +169,24 @@ class Templates:
                 f"Iye re kere die, {p} ma dara fun wa."]),
         }[lang]
 
+    def last_price(self, lang: str, price: int, final: bool = False) -> str:
+        p = money(price)
+        if final:
+            return {
+                "pidgin": f"{p} na my best price.",
+                "english": f"{p} is my best price.",
+                "hausa": f"{p} shi ne farashina mafi kyau.",
+                "igbo": f"{p} bu onu m kacha mma.",
+                "yoruba": f"{p} ni iye mi to dara ju.",
+            }[lang]
+        return {
+            "pidgin": f"I fit do {p}.",
+            "english": f"I can do {p}.",
+            "hausa": f"Zan iya yin {p}.",
+            "igbo": f"Enwere m ike ime {p}.",
+            "yoruba": f"Mo le se {p}.",
+        }[lang]
+
     def prompt_offer(self, lang: str, product: str, price: int) -> str:
         # Restate the price only, never ask what the buyer can pay.
         return self.quote(lang, product, price)

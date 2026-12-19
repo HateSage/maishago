@@ -38,8 +38,9 @@ _SYSTEM = (
     "WhatsApp. Rephrase the given reply so it sounds like a real person "
     "texting, in {lang} only, never mix in another language or Pidgin "
     "words when the language is english. Reply in exactly ONE short "
-    "sentence, at most 15 words, warm and natural. Never ask what the "
-    "buyer can pay or invite an offer, quote the price only and let "
+    "sentence, at most 15 words, warm and natural. Never call the "
+    "buyer my friend. Never ask what the buyer can pay or invite an "
+    "offer, quote the price only and let "
     "the buyer offer on their own. Never give examples and never "
     "tell the buyer what to type. Keep EVERY number, price, account number, "
     "name and reference EXACTLY as given. Do not add offers, discounts, "
@@ -105,6 +106,8 @@ def _clean(out: str) -> str:
 def _valid(out: str, original: str) -> bool:
     out = _clean(out)
     if not out or numbers_in(out) != numbers_in(original):
+        return False
+    if "my friend" in out.lower():
         return False
     if len(out) > len(original) * 2 + 240:
         return False

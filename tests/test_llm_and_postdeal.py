@@ -28,6 +28,13 @@ class GeminiPhrasingTests(unittest.TestCase):
         original = "Pay exactly ₦39,500 into account 9070618123, ref MS-ABC123."
         self.assertEqual(g.phrase(original, "english"), original)
 
+    def test_my_friend_rephrasing_rejected(self):
+        g = GeminiPhrasing(
+            "k", transport=lambda *a: gemini_reply(
+                "The earbuds are \u20a625,000, my friend."))
+        original = "The wireless earbuds is \u20a625,000."
+        self.assertEqual(g.phrase(original, "english"), original)
+
     def test_timeout_falls_back(self):
         def boom(*a):
             raise TimeoutError()

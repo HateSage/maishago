@@ -218,6 +218,31 @@ class NegotiationTests(unittest.TestCase):
         s.handle("I get 25k abeg")
         self.assertIsNone(s.agreed_price)
 
+    def test_last_price_ask_concedes_shrinking_above_floor(self):
+        s = self.session()
+        s.handle("Earbuds")
+        s.handle("I want 3")
+        prices = [75000]
+        for ask in ("Last price?", "Whats the last price?",
+                    "Last price?", "Last price?"):
+            r = s.handle(ask)
+            self.assertNotIn("my friend", r.text.lower())
+            prices.append(r.price)
+        drops = [a - b for a, b in zip(prices, prices[1:])]
+        self.assertTrue(all(d > 0 for d in drops), prices)
+        self.assertEqual(drops, sorted(drops, reverse=True))
+        # Floor for 3 earbuds is 57,000: never reached or revealed.
+        self.assertTrue(all(p > 57000 for p in prices))
+        self.assertIsNone(s.agreed_price)
+
+    def test_last_price_repeated_never_breaches_floor(self):
+        s = self.session()
+        s.handle("How much are the sneakers?")
+        for _ in range(15):
+            r = s.handle("Last price?")
+            self.assertGreater(r.price, 38000)
+        self.assertEqual(r.price, 38500)
+
     def test_walk_away_leaves_door_open(self):
         s = self.session()
         s.handle("How much be the sneakers?")

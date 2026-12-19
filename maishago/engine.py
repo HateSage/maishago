@@ -158,6 +158,10 @@ _ACCEPT_RE = re.compile(
 _WALK_AWAY_RE = re.compile(
     r"(forget it|leave am|i no buy|no buy again|too expensive|bye|"
     r"i don comot|make i waka|not interested|bar shi|ma binu.*lo)\b", re.I)
+_LAST_PRICE_RE = re.compile(
+    r"\b(last price|final price|best price|lowest price|how much last|"
+    r"wetin be (?:the )?last|reduce(?: am| it| the price)?|discount|"
+    r"farashin karshe|onu ikpeazu|iye keyin)\b", re.I)
 _GREETING_RE = re.compile(
     r"\b(hi|hello|hey|good morning|good afternoon|good evening|sannu|"
     r"bawo|kaabo|how far|wetin dey)\b", re.I)
@@ -178,6 +182,9 @@ class Reply:
 # Concession schedule: fraction of the remaining gap conceded per round.
 # Shrinking steps signal the seller is approaching their limit.
 _CONCESSIONS = (0.20, 0.15, 0.10, 0.05, 0.0)
+# "Last price?" with no offer: concede a shrinking fraction of the
+# remaining gap to the floor each time it is asked.
+_LAST_PRICE_CONCESSIONS = (0.30, 0.22, 0.16, 0.10, 0.06, 0.0)
 
 
 def _round500(value: float) -> int:
@@ -298,7 +305,8 @@ class Session:
             qty = parse_quantity(text, product) or 1
             return self._quote(
                 product, qty,
-                offer=parse_offer(text, product.asking_price * qty))
+                offer=parse_offer(text, product.asking_price * qty),
+                    last_price=bool(_LAST_PRICE_RE.search(text)))
         if (_WALK_AWAY_RE.search(text) and self.product is not None
                 and parse_offer(text, self.current_offer) is None):
             self._set_state(State.WALKED_AWAY)
@@ -310,7 +318,8 @@ class Session:
                 qty = parse_quantity(text, product) or 1
                 return self._quote(
                     product, qty,
-                    offer=parse_offer(text, product.asking_price * qty))
+                    offer=parse_offer(text, product.asking_price * qty),
+                    last_price=bool(_LAST_PRICE_RE.search(text)))
             if _GREETING_RE.search(text) or self.state == State.GREETING:
                 self._set_state(State.GREETING)
                 return self._say(self.templates.greeting(
@@ -324,7 +333,8 @@ class Session:
             qty = parse_quantity(text, product) or 1
             return self._quote(
                 product, qty,
-                offer=parse_offer(text, product.asking_price * qty))
+                offer=parse_offer(text, product.asking_price * qty),
+                    last_price=bool(_LAST_PRICE_RE.search(text)))
         qty = parse_quantity(text, self.product)
         if qty is not None and qty != self.quantity:
             # Quantity change: requote total, then judge any offer in the
@@ -332,9 +342,12 @@ class Session:
             return self._quote(
                 self.product, qty,
                 offer=parse_offer(
-                    text, self.product.asking_price * qty))
+                    text, self.product.asking_price * qty),
+                    last_price=bool(_LAST_PRICE_RE.search(text)))
         offer = parse_offer(text, context_price=self.current_offer)
         if offer is None:
+            if _LAST_PRICE_RE.search(text):
+                return self._last_price()
             if _ACCEPT_RE.search(text):
                 return self._agree(self.current_offer)
             return self._say(self.templates.prompt_offer(
@@ -353,7 +366,8 @@ class Session:
         self.virtual_account = None
 
     def _quote(self, product: Product, quantity: int = 1,
-               offer: int | None = None) -> Reply:
+               offer: int | None = None,
+               last_price: bool = False) -> Reply:
         if product.stock <= 0:
             self._reset_for_new_product()
             self._set_state(State.GREETING)
@@ -370,12 +384,40 @@ class Session:
             # 38k"): judge the offer straight away instead of quoting
             # past it.
             return self._handle_offer(offer)
+        if last_price:
+            return self._last_price()
         text = self.templates.quote(
             self.language, product.name, self.current_offer,
             quantity=self.quantity, unit_price=product.asking_price)
         if wanted > product.stock:
             text += self.templates.only_left(self.language, product.stock)
         return self._say(text)
+
+    def _last_price(self) -> Reply:
+        """Buyer asks "last price?" with no offer: concede, do not
+        repeat the asking price. Each repeat concedes a shrinking
+        fraction of the gap to the floor, and the counter stays above
+        the floor so the floor itself is never revealed or breached."""
+        floor = self.floor_total
+        minimum = floor + 500 * self.quantity
+        self._set_state(State.HAGGLING)
+        if self.current_offer <= minimum:
+            self.final_offer_made = True
+            return self._say(self.templates.last_price(
+                self.language, self.current_offer, final=True))
+        self.rounds += 1
+        fraction = _LAST_PRICE_CONCESSIONS[
+            min(self.rounds - 1, len(_LAST_PRICE_CONCESSIONS) - 1)]
+        drop = max(500, _round500((self.current_offer - floor) * fraction))
+        counter = max(minimum, self.current_offer - drop)
+        if counter >= self.current_offer:
+            counter = self.current_offer - 500
+        self.current_offer = counter
+        is_final = self.rounds >= self.max_rounds or counter <= minimum
+        if is_final:
+            self.final_offer_made = True
+        return self._say(self.templates.last_price(
+            self.language, counter, final=is_final))
 
     def _handle_offer(self, offer: int) -> Reply:
         self.last_buyer_offer = offer
@@ -458,6 +500,12 @@ class Session:
         if offer is not None and offer != self.agreed_price:
             self._reopen_haggle()
             return self._handle_offer(offer)
+        if _LAST_PRICE_RE.search(text):
+            if (self.agreed_price or 0) <= self.floor_total + 500 * self.quantity:
+                return self._say(self.templates.deal_pending(
+                    self.language, self.agreed_price))
+            self._reopen_haggle()
+            return self._last_price()
         if self._CANCEL_RE.search(text):
             agreed = self.agreed_price
             self._reopen_haggle()
